@@ -37,7 +37,10 @@ function layerForm(curve: Curve, i: number): Form {
     const k = Math.floor(i / 9);
     // Variance is outward only: the inner edge stays parallel to the layer
     // before, and the swelling goes entirely into the outer edge.
-    const width = swell({ base: 9, amp: 14, cycles: VARIANCE_CYCLES[k % VARIANCE_CYCLES.length], phase: i * 37 });
+    // The first variance layer is exaggerated to show how the valleys between
+    // its lobes sharpen into creases as later layers expand around it.
+    const amp = k === 0 ? 36 : 14;
+    const width = swell({ base: 9, amp, cycles: VARIANCE_CYCLES[k % VARIANCE_CYCLES.length], phase: i * 37 });
     return stroke(curve, { width, variance: 'outward' });
   }
   const width = 9;

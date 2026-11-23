@@ -7,3 +7,4 @@
 | 3 | 2 | All contours uninterrupted; regular and rhythmic interruptions |
 | 4 | 3 | Real seed drawn; constant thickness with occasional variance layers |
 | 5 | 4 | Thickness variance pushes outward only |
+| 6 | 5 | Study: first variance layer exaggerated to show creases forming |
