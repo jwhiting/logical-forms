@@ -28,6 +28,7 @@ const CLOSEUP = process.env.CLOSEUP?.split(',').map(Number);
 const MAX_LAYERS = Number(process.env.LAYERS ?? 80);
 const TURN = 30; // each ring's dense regions sit this many degrees further round than the last
 const SWELL = Number(process.env.SWELL ?? 18); // extra thickness at the centre of a dense region, on top of 9
+const APEX = Number(process.env.APEX ?? 2); // the dot at the centre of a dense region is this many times the thickness around it
 // The tenth ring (index 9) carries six bumps, 60 degrees apart.
 const BUMP = { layer: 9, at: [0, 60, 120, 180, 240, 300], radius: 40 };
 const healed: string[] = [];
@@ -62,9 +63,38 @@ function layerForm(curve: Curve, i: number): Form {
   // The dense region is centred on the shortest segment. Find where that
   // falls with no rotation, then rotate so it sits at this ring's angle.
   const shortest = shortestOf(rhythm(shape));
-  const pattern = rhythm({ ...shape, phase: i * TURN - (shortest[0] + shortest[1] / 2) });
-  const busy = frequency(pattern);
-  const width = (u: number) => 9 + SWELL * Math.pow(busy(u), 2);
+  const base = rhythm({ ...shape, phase: i * TURN - (shortest[0] + shortest[1] / 2) });
+  const busy = frequency(base);
+  // The apex: the shortest segment of each dense region is stretched to
+  // APEX times its thickness and the band is that thick along it, so it
+  // draws as one large dot. The other segments shrink very slightly to make
+  // room. The extra thickness falls away across the gaps either side of the
+  // dot, so the neighbouring segments keep the thickness they had.
+  const apexSize = APEX * (9 + SWELL);
+  const per = base.length / 2;
+  const room = 180 - per * shape.gap;
+  const squeeze = (room - deg(apexSize)) / (room - shortest[1]);
+  if (!(squeeze > 0)) throw new Error('no room for the apex dot');
+  const pattern: [number, number][] = [];
+  let at = 0;
+  let apexCentre = 0;
+  base.forEach(([, len], k) => {
+    const isApex = k % per === shape.steps - 1;
+    const l = isApex ? deg(apexSize) : len * squeeze;
+    if (isApex && k < per) apexCentre = at + l / 2;
+    pattern.push([at, l]);
+    at += l + shape.gap;
+  });
+  for (const seg of pattern) seg[0] += i * TURN - apexCentre;
+  const peak = (u: number) => {
+    const d = Math.abs(((((u * 360 - i * TURN + 90) % 180) + 180) % 180) - 90); // degrees from the nearest apex centre
+    const f = 1 - (d - deg(apexSize) / 2) / shape.gap;
+    return f >= 1 ? 1 : f <= 0 ? 0 : f * f * (3 - 2 * f);
+  };
+  const width = (u: number) => {
+    const w = 9 + SWELL * Math.pow(busy(u), 2);
+    return w + (apexSize - w) * peak(u);
+  };
   return stroke(curve, { width, variance: 'outward', dashes: { pattern, affectsContour: false }, cap: 'round' });
 }
 
@@ -74,15 +104,16 @@ const seed = outline(seedForm, { expand: 22, cell: 0.5, origin });
 const layers: Layer[] = [{ form: seedForm, color: ramp(0) }];
 
 let curves: Curve[] = seed;
-const reach = HALF * Math.SQRT2 + 40;
 const t0 = Date.now();
 for (let i = 0; i < MAX_LAYERS && curves.length > 0; i++) {
   // One layer's path takes a semicircular detour; later layers wrap round it.
   if (i === BUMP.layer) curves = curves.map((c) => bump(c, { at: BUMP.at, radius: BUMP.radius, origin }));
   const form = union(...curves.map((c) => layerForm(c, i)));
   layers.push({ form, color: ramp(i / 48) });
-  const b = form.bounds;
-  if (Math.min(-b.x0, b.x1, -b.y0, b.y1) > reach) break;
+  // Stop once a ring's path passes outside all four corners of the canvas.
+  // (Rings are not round, so their overall extent is not a safe test.)
+  const corners = [[-HALF, -HALF], [HALF, -HALF], [HALF, HALF], [-HALF, HALF]];
+  if (curves.some((c) => corners.every(([x, y]) => c.inside(x, y)))) break;
   // Drop specks so stray fragments do not seed their own rings.
   let next = outline(form, { expand: GAP + 5, cell: CELL, origin }).filter((c) => c.area > 400);
   // Crease removal switches itself on when a contour's tightest inward dip
