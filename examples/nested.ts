@@ -1,9 +1,9 @@
 // A canvas filled outward from one seed shape. Each layer is a stroke along
 // the expanded contour of the layer before it, and each layer changes the
-// rules a little: thickness modulation gains cycles and depth, and two layers
-// in three are interrupted, either regularly or with a rhythm of swelling and
+// rules a little: thickness is constant except on an occasional layer that
+// undulates, and two layers in three are interrupted, either regularly or with a rhythm of swelling and
 // shrinking segment lengths. Interruptions are only drawn; every contour
-// follows the uninterrupted ring, so only thickness echoes outward.
+// follows the uninterrupted ring, so only thickness variance echoes outward.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Curve, Form, Layer } from '../src/index.ts';
@@ -26,15 +26,19 @@ const ramp = (t: number): string => {
   return '#' + a.map((v, c) => Math.round(v + (b[c] - v) * k).toString(16).padStart(2, '0')).join('');
 };
 
+// Undulations round the loop for each successive layer that varies its thickness.
+const VARIANCE_CYCLES = [5, 3, 8, 4, 11];
+
 /** The rule for layer i: how the stroke along its curve is shaped. */
 function layerForm(curve: Curve, i: number): Form {
-  const base = 9 + 3 * Math.sin(i * 0.45);
-  const width = wave({
-    base,
-    amp: Math.min(base * 0.6, i * 0.5),
-    cycles: 3 + (i % 7),
-    phase: i * 37,
-  });
+  // Thickness is constant by default. Once in a while a layer adds variance,
+  // and because contours follow thickness, its bumps shape every layer after it.
+  if (i % 9 === 6) {
+    const k = Math.floor(i / 9);
+    const width = wave({ base: 12, amp: 7, cycles: VARIANCE_CYCLES[k % VARIANCE_CYCLES.length], phase: i * 37 });
+    return stroke(curve, { width });
+  }
+  const width = 9;
   // Every interruption is render-only: contours always follow the whole ring.
   // Gaps are sized in world units so they look the same on small and large rings.
   const deg = (units: number) => (units / curve.length) * 360;
@@ -58,8 +62,10 @@ function layerForm(curve: Curve, i: number): Form {
   return stroke(curve, { width });
 }
 
-const seed = outline(fill(regularPolygon(3, 45)), { expand: 22, cell: 0.5, origin });
-const layers: Layer[] = [{ form: fill(regularPolygon(3, 30)), color: ramp(0) }];
+// The seed is drawn, and the first ring follows its expanded contour.
+const seedForm = fill(regularPolygon(3, 45));
+const seed = outline(seedForm, { expand: 22, cell: 0.5, origin });
+const layers: Layer[] = [{ form: seedForm, color: ramp(0) }];
 
 let curves: Curve[] = seed;
 const reach = HALF * Math.SQRT2 + 40;
