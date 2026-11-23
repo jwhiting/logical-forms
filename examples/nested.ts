@@ -27,7 +27,7 @@ const origin: [number, number] = [0, 0];
 const CLOSEUP = process.env.CLOSEUP?.split(',').map(Number);
 const MAX_LAYERS = Number(process.env.LAYERS ?? 80);
 const TURN = 30; // each ring's dense regions sit this many degrees further round than the last
-const SWELL = Number(process.env.SWELL ?? 8); // extra thickness at the centre of a dense region, on top of 9
+const SWELL = Number(process.env.SWELL ?? 18); // extra thickness at the centre of a dense region, on top of 9
 // The tenth ring (index 9) carries six bumps, 60 degrees apart.
 const BUMP = { layer: 9, at: [0, 60, 120, 180, 240, 300], radius: 40 };
 const healed: string[] = [];
@@ -51,17 +51,21 @@ function layerForm(curve: Curve, i: number): Form {
   // Every layer varies in thickness, outward only: the inner edge stays
   // parallel to the layer before and the swelling goes into the outer edge.
   // Every ring follows the same rule: two dense regions, opposite each
-  // other. Steps and ratio grow with the ring so the shortest segments stay
-  // about the same size in world units on small and large rings.
-  const shape = { cycles: 2, steps: 5 + Math.floor(i / 2), ratio: 8 + i, gap: deg(9) };
+  // other. The ratio grows with the ring, and the ring gets as many steps as
+  // it can hold while its shortest segment stays at least as long as the band
+  // is thick there. A shorter segment with round ends would shrink to a dot
+  // narrower than the band, hiding the thickness exactly where it peaks.
+  const shortestOf = (pattern: [number, number][]) =>
+    pattern.slice(0, pattern.length / 2).reduce((a, b) => (b[1] < a[1] ? b : a));
+  const shape = { cycles: 2, steps: 5 + Math.floor(i / 2), ratio: 4 + i, gap: deg(9) };
+  while (shape.steps > 2 && shortestOf(rhythm(shape))[1] < deg(9 + SWELL)) shape.steps--;
   // The dense region is centred on the shortest segment. Find where that
   // falls with no rotation, then rotate so it sits at this ring's angle.
-  const flat = rhythm(shape);
-  const shortest = flat.slice(0, flat.length / 2).reduce((a, b) => (b[1] < a[1] ? b : a));
+  const shortest = shortestOf(rhythm(shape));
   const pattern = rhythm({ ...shape, phase: i * TURN - (shortest[0] + shortest[1] / 2) });
   const busy = frequency(pattern);
   const width = (u: number) => 9 + SWELL * Math.pow(busy(u), 2);
-  return stroke(curve, { width, variance: 'outward', dashes: { pattern, affectsContour: false }, cap: 'butt' });
+  return stroke(curve, { width, variance: 'outward', dashes: { pattern, affectsContour: false }, cap: 'round' });
 }
 
 // The seed is drawn, and the first ring follows its expanded contour.

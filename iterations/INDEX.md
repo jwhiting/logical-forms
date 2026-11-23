@@ -16,3 +16,4 @@
 | 12 | 11 | A semicircular bump in one layer's path |
 | 13 | 12 | Crease healing off; thickness made smooth |
 | 14 | 13 | Geometric regularity; two opposed dense regions turning 30 degrees per ring; six bumps |
+| 15 | 14 | Stronger width modulation; round-ended segments; thickness wrap bug fixed |

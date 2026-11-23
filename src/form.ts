@@ -200,7 +200,7 @@ export function frequency(pattern: Pattern): WidthFn {
     const i0 = k < 0 ? n - 1 : k;
     const i1 = (i0 + 1) % n;
     const c0 = k < 0 ? centre[n - 1] - 1 : centre[i0];
-    const c1 = i0 === n - 1 ? centre[0] + 1 : centre[i1];
+    const c1 = k < 0 ? centre[0] : i0 === n - 1 ? centre[0] + 1 : centre[i1];
     const h = c1 - c0;
     if (!(h > 0)) return val[i0];
     // Smooth curve through the segment centres (cubic Hermite), so the
@@ -315,8 +315,15 @@ export function stroke(curve: Curve, opts: StrokeOpts): Form {
     for (let k = 0; k < count; k++) {
       const us = s0 + S[k];
       const ue = us + D[k];
-      const hs = Math.min(W(mod(us, 1)) / 2 / L, D[k] / 2);
-      const he = Math.min(W(mod(ue, 1)) / 2 / L, D[k] / 2);
+      // The cap's radius is half the band's thickness at the cap's own
+      // centre, which is inset from the segment end by that same radius;
+      // a few rounds settle it when thickness varies along the segment.
+      let hs = Math.min(W(mod(us, 1)) / 2 / L, D[k] / 2);
+      let he = Math.min(W(mod(ue, 1)) / 2 / L, D[k] / 2);
+      for (let it = 0; it < 6; it++) {
+        hs = Math.min(W(mod(us + hs, 1)) / 2 / L, D[k] / 2);
+        he = Math.min(W(mod(ue - he, 1)) / 2 / L, D[k] / 2);
+      }
       lo[k] = hs;
       hi[k] = D[k] - he;
       caps.set(capAt(us + hs, hs * L), k * 6);
