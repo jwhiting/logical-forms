@@ -52,7 +52,7 @@ function layerForm(curve: Curve, i: number): Form {
       phase: i * 29,
     });
     const busy = frequency(pattern);
-    const width = (u: number) => 9 + 16 * Math.pow(busy(u), 1.5);
+    const width = (u: number) => 9 + 38 * Math.pow(busy(u), 2);
     return stroke(curve, { width, variance: 'outward', dashes: { pattern, affectsContour: false }, cap: 'butt' });
   }
   const width = swell({ base: 9, amp: 6, cycles: 3 + (i % 7), phase: i * 37 });
@@ -81,11 +81,12 @@ for (let i = 0; i < 80 && curves.length > 0; i++) {
   let next = outline(form, { expand: GAP + 5, cell: CELL, origin }).filter((c) => c.area > 400);
   // Crease removal switches itself on when a contour's tightest inward dip
   // reaches TRIGGER (a crease, or one step from it). To avoid a jump, the
-  // first healed contour only gets back the radius the contour before it
-  // had; after that the healing radius grows a little each layer.
+  // first healed contour only gets back roughly one step of tightening
+  // (the radius the contour before it had, or just above TRIGGER if that
+  // contour had no dips); after that the healing radius grows each layer.
   const tightest = Math.min(...next.map((c) => dipRadius(c)));
   dips.push(`${i + 1}:${tightest === Infinity ? 'none' : tightest.toFixed(0)}`);
-  if (healRadius === 0 && tightest < TRIGGER) healRadius = Math.min(HEAL_MAX, previousTightest);
+  if (healRadius === 0 && tightest < TRIGGER) healRadius = Math.min(previousTightest, TRIGGER + HEAL_GROWTH);
   else if (healRadius > 0) healRadius = Math.min(HEAL_MAX, healRadius + HEAL_GROWTH);
   if (healRadius > 0) {
     next = outline(form, { expand: GAP + 5, cell: CELL, origin, heal: healRadius }).filter((c) => c.area > 400);

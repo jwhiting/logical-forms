@@ -12,3 +12,4 @@
 | 8 | 7 | Healing triggers only at an actual crease, then stays on |
 | 9 | 8 | Healing radius starts small and grows gradually |
 | 10 | 9 | Circle seed; every layer varies, thickest where interruptions are frequent |
+| 11 | 10 | Extreme thickness where interruptions are frequent |
