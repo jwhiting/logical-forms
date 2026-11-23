@@ -1,10 +1,11 @@
 // A canvas filled outward from a circle. Each layer is a stroke along the
-// expanded contour of the layer before it. Every ring follows one rule: two
-// regions of dense interruption, opposite each other, where the band is
-// slightly thicker (outward only). Each ring's pair of regions is turned 30
-// degrees from the ring before. The tenth ring carries six semicircular
-// bumps, 60 degrees apart. Interruptions are only drawn; contours follow the
-// uninterrupted ring. Creases that develop are left alone.
+// expanded contour of the layer before it. Rings alternate. A dotted ring has
+// two regions of dense interruption, opposite each other, where the band
+// swells (outward only) into one large dot at the apex. The ring after it is
+// a plain line. Each dotted ring is turned 30 degrees from the last dotted
+// ring. The tenth ring carries six semicircular bumps, 60 degrees apart.
+// Interruptions are only drawn; contours follow the uninterrupted ring.
+// Creases that develop are healed.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Curve, Form, Layer } from '../src/index.ts';
@@ -15,7 +16,7 @@ import {
 const HALF = 600; // the canvas is 2 * HALF world units square
 const GAP = 9; // space between one layer's edge and the next layer's edge
 const CELL = 2; // contour tracing resolution
-const HEALING = process.env.HEAL === '1'; // set HEAL=1 to switch it on. Off: crease healing is switched off; creases are left to form and persist
+const HEALING = process.env.HEAL !== '0'; // crease healing is on; set HEAL=0 to leave creases to form and persist
 const TRIGGER = 20; // a dip this tight counts as a crease and switches healing on
 const HEAL_GROWTH = 6; // how much the healing radius grows per layer once on
 const HEAL_MAX = 160; // where the healing radius stops growing

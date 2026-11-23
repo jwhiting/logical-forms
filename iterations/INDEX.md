@@ -19,3 +19,4 @@
 | 15 | 14 | Stronger width modulation; round-ended segments; thickness wrap bug fixed |
 | 16 | 15 | A double-size dot at the apex of each dense region |
 | 17 | 16 | Plain rings between dotted rings; smooth swell into the dot |
+| 18 | 17 | Crease healing back on |
