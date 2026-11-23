@@ -45,6 +45,14 @@ export interface Dashes {
 export interface StrokeOpts {
   /** Constant thickness, or a function of u in [0, 1). A function must return the same value at 0 and 1. */
   width: number | WidthFn;
+  /**
+   * Where varying thickness goes. 'both' (default) keeps the band centred on
+   * the curve, so thick parts push out and in equally. 'outward' holds the
+   * inner edge at a constant distance from the curve (half the minimum width)
+   * and puts all the variation on the outer edge. Interrupted segments get
+   * butt ends in this mode.
+   */
+  variance?: 'both' | 'outward';
   dashes?: Dashes;
   /** How segment ends are finished. Round caps sit inside the segment, so gaps keep their stated size. */
   cap?: 'butt' | 'round';
@@ -100,6 +108,16 @@ export function wave(opts: { base: number; amp: number; cycles: number; phase?: 
   return (u) => base + amp * Math.sin(u * cycles * TAU + ph);
 }
 
+/**
+ * A thickness that only ever adds to its base: it swells from `base` up to
+ * `base + amp` and back, `cycles` times round the loop.
+ */
+export function swell(opts: { base: number; amp: number; cycles: number; phase?: number }): WidthFn {
+  const { base, amp, cycles } = opts;
+  const ph = ((opts.phase ?? 0) / 360) * TAU;
+  return (u) => base + (amp * (1 + Math.sin(u * cycles * TAU + ph))) / 2;
+}
+
 /** Equal segments separated by equal gaps. */
 export function regular(opts: { count: number; gap: number; phase?: number }): Pattern {
   const count = Math.max(1, Math.round(opts.count));
@@ -150,11 +168,25 @@ export function stroke(curve: Curve, opts: StrokeOpts): Form {
   const w0 = typeof opts.width === 'number' ? opts.width : 0;
   const W = (u: number): number => (wf ? Math.max(0, wf(u)) : w0);
   let wmax = w0;
+  let wmin = w0;
   if (wf) {
     wmax = 0;
-    for (let i = 0; i < 720; i++) wmax = Math.max(wmax, W(i / 720));
+    wmin = Infinity;
+    for (let i = 0; i < 720; i++) {
+      const w = W(i / 720);
+      wmax = Math.max(wmax, w);
+      wmin = Math.min(wmin, w);
+    }
   }
-  const half = wmax / 2;
+  const outward = opts.variance === 'outward' && wf !== null;
+  // Inner half-width is fixed in outward mode; the outer half takes the rest.
+  const inner = wmin / 2;
+  const half = outward ? wmax - inner : wmax / 2;
+  /** Field of the uninterrupted band, given the nearest-point hit for (x, y). */
+  const bandField = (x: number, y: number): number => {
+    if (!outward) return hit.d - W(hit.u) / 2;
+    return curve.inside(x, y) ? hit.d - inner : hit.d - (W(hit.u) - inner);
+  };
   const cb = curve.bounds;
   const size = Math.max(cb.x1 - cb.x0, cb.y1 - cb.y0);
   const band = opts.band ?? Math.max(wmax, size * 0.02);
@@ -171,7 +203,7 @@ export function stroke(curve: Curve, opts: StrokeOpts): Form {
       f(x, y) {
         curve.nearest(x, y, hit, maxD);
         if (hit.d === Infinity) return band;
-        return hit.d - W(hit.u) / 2;
+        return bandField(x, y);
       },
     };
   }
@@ -191,9 +223,9 @@ export function stroke(curve: Curve, opts: StrokeOpts): Form {
     P[k] = (k + 1 < count ? S[k + 1] : 1) - S[k];
     if (!(D[k] > 0) || D[k] > P[k] + 1e-12) throw new Error('dashes: segments must be positive, ordered and not overlap');
   }
-  const round = opts.cap === 'round';
+  const round = opts.cap === 'round' && !outward;
   const envelope =
-    dashes.affectsContour === false ? stroke(curve, { width: opts.width, band: opts.band }) : undefined;
+    dashes.affectsContour === false ? stroke(curve, { width: opts.width, variance: opts.variance, band: opts.band }) : undefined;
 
   // Per segment: how far the solid core is inset at each end, and the cap discs.
   const lo = new Float64Array(count);
@@ -223,7 +255,7 @@ export function stroke(curve: Curve, opts: StrokeOpts): Form {
     f(x, y) {
       curve.nearest(x, y, hit, maxD);
       if (hit.d === Infinity) return band;
-      let v = hit.d - W(hit.u) / 2;
+      let v = bandField(x, y);
 
       const t = mod(hit.u - s0, 1);
       let k = 0;

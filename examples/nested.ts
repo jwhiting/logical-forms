@@ -8,7 +8,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Curve, Form, Layer } from '../src/index.ts';
 import {
-  regularPolygon, fill, stroke, wave, regular, rhythm, union, outline, renderPNG, renderSVG,
+  regularPolygon, fill, stroke, swell, regular, rhythm, union, outline, renderPNG, renderSVG,
 } from '../src/index.ts';
 
 const HALF = 600; // the canvas is 2 * HALF world units square
@@ -35,8 +35,10 @@ function layerForm(curve: Curve, i: number): Form {
   // and because contours follow thickness, its bumps shape every layer after it.
   if (i % 9 === 6) {
     const k = Math.floor(i / 9);
-    const width = wave({ base: 12, amp: 7, cycles: VARIANCE_CYCLES[k % VARIANCE_CYCLES.length], phase: i * 37 });
-    return stroke(curve, { width });
+    // Variance is outward only: the inner edge stays parallel to the layer
+    // before, and the swelling goes entirely into the outer edge.
+    const width = swell({ base: 9, amp: 14, cycles: VARIANCE_CYCLES[k % VARIANCE_CYCLES.length], phase: i * 37 });
+    return stroke(curve, { width, variance: 'outward' });
   }
   const width = 9;
   // Every interruption is render-only: contours always follow the whole ring.

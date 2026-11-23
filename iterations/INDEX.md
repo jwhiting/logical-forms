@@ -6,3 +6,4 @@
 | 2 | 1 | Interruptions may be render-only; a mix of both kinds |
 | 3 | 2 | All contours uninterrupted; regular and rhythmic interruptions |
 | 4 | 3 | Real seed drawn; constant thickness with occasional variance layers |
+| 5 | 4 | Thickness variance pushes outward only |
