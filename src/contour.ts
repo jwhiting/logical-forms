@@ -1,0 +1,194 @@
+// Derivation: every form has a contour, the contour can be expanded, and the
+// result is a curve again, ready to be filled, stroked, modulated or
+// interrupted like any other.
+
+import { PolyCurve } from './curve.ts';
+import type { Form } from './form.ts';
+import { fill } from './form.ts';
+
+export interface ContourOpts {
+  /** Which level of the field to trace. 0 is the form's own edge. */
+  level?: number;
+  /** Sampling cell size in world units. Features thinner than this can be lost. Default: 1/400 of the extent. */
+  cell?: number;
+  /** Reference point that fixes where u = 0 falls on each loop. */
+  origin?: [number, number];
+}
+
+/**
+ * Trace the loops where the form's field crosses `level`. Loops come back
+ * largest first, each marked as a solid boundary or a hole.
+ */
+export function contours(form: Form, opts: ContourOpts = {}): PolyCurve[] {
+  const level = opts.level ?? 0;
+  const b = form.bounds;
+  const grow = Math.max(level, 0);
+  const span = Math.max(b.x1 - b.x0, b.y1 - b.y0) + 2 * grow;
+  const cell = opts.cell ?? span / 400;
+  const x0 = b.x0 - grow - 2 * cell;
+  const y0 = b.y0 - grow - 2 * cell;
+  const nx = Math.ceil((b.x1 + grow + 2 * cell - x0) / cell) + 1;
+  const ny = Math.ceil((b.y1 + grow + 2 * cell - y0) / cell) + 1;
+
+  const v = new Float64Array(nx * ny);
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) {
+      const border = i === 0 || j === 0 || i === nx - 1 || j === ny - 1;
+      let s = border ? 1 : form.f(x0 + i * cell, y0 + j * cell) - level;
+      if (s === 0) s = 1e-12;
+      v[j * nx + i] = s;
+    }
+  }
+
+  // Marching squares. Vertices live on grid edges: id = 2k for the edge going
+  // +x from sample k, 2k + 1 for the edge going +y.
+  const adj = new Map<number, number[]>();
+  const link = (a: number, c: number) => {
+    let la = adj.get(a);
+    if (!la) adj.set(a, (la = []));
+    la.push(c);
+    let lc = adj.get(c);
+    if (!lc) adj.set(c, (lc = []));
+    lc.push(a);
+  };
+  for (let j = 0; j < ny - 1; j++) {
+    for (let i = 0; i < nx - 1; i++) {
+      const k = j * nx + i;
+      const a = v[k] < 0;
+      const bb = v[k + 1] < 0;
+      const c = v[k + nx + 1] < 0;
+      const d = v[k + nx] < 0;
+      const bottom = a !== bb;
+      const right = bb !== c;
+      const top = d !== c;
+      const left = a !== d;
+      const n = +bottom + +right + +top + +left;
+      if (n === 0) continue;
+      const eb = 2 * k;
+      const er = 2 * (k + 1) + 1;
+      const et = 2 * (k + nx);
+      const el = 2 * k + 1;
+      if (n === 2) {
+        const e: number[] = [];
+        if (bottom) e.push(eb);
+        if (right) e.push(er);
+        if (top) e.push(et);
+        if (left) e.push(el);
+        link(e[0], e[1]);
+      } else {
+        // Saddle: the centre decides which pair of corners is connected.
+        const centre = form.f(x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell) - level < 0;
+        if (centre === a) {
+          link(eb, er);
+          link(et, el);
+        } else {
+          link(eb, el);
+          link(er, et);
+        }
+      }
+    }
+  }
+
+  // Place a vertex on its edge, refining against the real field.
+  const vertex = (id: number): [number, number] => {
+    const k = id >> 1;
+    const vert = id & 1;
+    const i = k % nx;
+    const j = (k - i) / nx;
+    const ax = x0 + i * cell;
+    const ay = y0 + j * cell;
+    let va = v[k];
+    let vb = v[vert ? k + nx : k + 1];
+    let ta = 0;
+    let tb = 1;
+    let t = 0.5;
+    for (let it = 0; it < 4; it++) {
+      t = ta + ((tb - ta) * va) / (va - vb);
+      const fm = form.f(vert ? ax : ax + t * cell, vert ? ay + t * cell : ay) - level;
+      if (fm === 0) break;
+      if (fm < 0 === va < 0) {
+        ta = t;
+        va = fm;
+      } else {
+        tb = t;
+        vb = fm;
+      }
+      t = ta + ((tb - ta) * va) / (va - vb);
+    }
+    return vert ? [ax, ay + t * cell] : [ax + t * cell, ay];
+  };
+
+  // Walk the links into closed loops.
+  const seen = new Set<number>();
+  const loops: PolyCurve[] = [];
+  for (const start of adj.keys()) {
+    if (seen.has(start)) continue;
+    const pts: number[] = [];
+    let prev = -1;
+    let cur = start;
+    while (!seen.has(cur)) {
+      seen.add(cur);
+      const p = vertex(cur);
+      pts.push(p[0], p[1]);
+      const nb = adj.get(cur)!;
+      const nxt = nb[0] !== prev ? nb[0] : nb[1];
+      if (nxt === undefined) break;
+      prev = cur;
+      cur = nxt;
+    }
+    if (pts.length < 6) continue;
+    try {
+      loops.push(new PolyCurve(pts, { origin: opts.origin }));
+    } catch {
+      // Degenerate sliver; nothing to keep.
+    }
+  }
+
+  // A loop nested inside an odd number of others bounds a hole.
+  for (const loop of loops) {
+    let depth = 0;
+    for (const other of loops) {
+      if (other !== loop && other.inside(loop.pts[0], loop.pts[1])) depth++;
+    }
+    loop.hole = depth % 2 === 1;
+  }
+  loops.sort((p, q) => q.area - p.area);
+  return loops;
+}
+
+export interface OutlineOpts {
+  /** Distance to push the contour outward (negative pulls it inward). */
+  expand?: number;
+  cell?: number;
+  origin?: [number, number];
+  /** Keep only the outer extent, ignoring holes. Default true. */
+  outer?: boolean;
+}
+
+/**
+ * The contour of a form as curves, optionally expanded. Expansion is a true
+ * offset: corners round off by the expansion distance and nearby parts merge.
+ * A form with an `envelope` is outlined by that instead of by what it draws.
+ */
+export function outline(shown: Form, opts: OutlineOpts = {}): PolyCurve[] {
+  // Contours come from the envelope when the form's interruptions are render-only.
+  const form = shown.envelope ?? shown;
+  const amount = opts.expand ?? 0;
+  const outer = opts.outer ?? true;
+  const keep = (loops: PolyCurve[]) => (outer ? loops.filter((l) => !l.hole) : loops);
+  const trace = { cell: opts.cell, origin: opts.origin };
+
+  if (amount === 0) return keep(contours(form, trace));
+  if (form.exact && !outer) return contours(form, { ...trace, level: amount });
+
+  const base = keep(contours(form, trace));
+  if (base.length === 0) return [];
+  const cell = opts.cell ?? 0;
+  const solid = fill(base, Math.abs(amount) * 1.5 + 4 * cell + 1e-6);
+  return keep(contours(solid, { ...trace, level: amount }));
+}
+
+/** A new solid form whose edge is the expanded contour of another. */
+export function expand(form: Form, amount: number, opts: Omit<OutlineOpts, 'expand'> = {}): Form {
+  return fill(outline(form, { ...opts, expand: amount }));
+}
