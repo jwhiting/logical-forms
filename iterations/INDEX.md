@@ -15,3 +15,4 @@
 | 11 | 10 | Extreme thickness where interruptions are frequent |
 | 12 | 11 | A semicircular bump in one layer's path |
 | 13 | 12 | Crease healing off; thickness made smooth |
+| 14 | 13 | Geometric regularity; two opposed dense regions turning 30 degrees per ring; six bumps |

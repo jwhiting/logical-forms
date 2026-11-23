@@ -1,15 +1,15 @@
 // A canvas filled outward from a circle. Each layer is a stroke along the
-// expanded contour of the layer before it. Every layer varies in thickness,
-// outward only, and two layers in three are interrupted: regularly, or with a
-// rhythm of swelling and shrinking segment lengths, where the band is
-// thickest where the interruptions come fastest. Interruptions are only
-// drawn; contours follow the uninterrupted ring, so thickness is what echoes
-// outward. Creases that develop are left alone.
+// expanded contour of the layer before it. Every ring follows one rule: two
+// regions of dense interruption, opposite each other, where the band is
+// slightly thicker (outward only). Each ring's pair of regions is turned 30
+// degrees from the ring before. The tenth ring carries six semicircular
+// bumps, 60 degrees apart. Interruptions are only drawn; contours follow the
+// uninterrupted ring. Creases that develop are left alone.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Curve, Form, Layer } from '../src/index.ts';
 import {
-  circle, bump, fill, stroke, swell, regular, rhythm, frequency, union, outline, dipRadius, renderPNG, renderSVG,
+  circle, bump, fill, stroke, rhythm, frequency, union, outline, dipRadius, renderPNG, renderSVG,
 } from '../src/index.ts';
 
 const HALF = 600; // the canvas is 2 * HALF world units square
@@ -26,7 +26,10 @@ const origin: [number, number] = [0, 0];
 // and LAYERS=n stops after n layers.
 const CLOSEUP = process.env.CLOSEUP?.split(',').map(Number);
 const MAX_LAYERS = Number(process.env.LAYERS ?? 80);
-const BUMP = { layer: 9, at: 60, radius: 55 }; // which layer bumps, where round the loop (degrees), how big
+const TURN = 30; // each ring's dense regions sit this many degrees further round than the last
+const SWELL = Number(process.env.SWELL ?? 8); // extra thickness at the centre of a dense region, on top of 9
+// The tenth ring (index 9) carries six bumps, 60 degrees apart.
+const BUMP = { layer: 9, at: [0, 60, 120, 180, 240, 300], radius: 40 };
 const healed: string[] = [];
 const dips: string[] = [];
 
@@ -47,27 +50,18 @@ function layerForm(curve: Curve, i: number): Form {
   const deg = (units: number) => (units / curve.length) * 360;
   // Every layer varies in thickness, outward only: the inner edge stays
   // parallel to the layer before and the swelling goes into the outer edge.
-  if (i % 3 === 1) {
-    // Rhythmic: segment lengths swell and shrink round the loop, and the
-    // band is thickest where the interruptions come fastest.
-    const pattern = rhythm({
-      cycles: 1 + (i % 4),
-      steps: 4 + Math.floor(i / 5),
-      ratio: 8 + i / 2,
-      gap: deg(9),
-      phase: i * 29,
-    });
-    const busy = frequency(pattern);
-    const width = (u: number) => 9 + 38 * Math.pow(busy(u), 2);
-    return stroke(curve, { width, variance: 'outward', dashes: { pattern, affectsContour: false }, cap: 'butt' });
-  }
-  const width = swell({ base: 9, amp: 6, cycles: 3 + (i % 7), phase: i * 37 });
-  if (i % 3 === 2) {
-    // Regular: equal segments, more of them on larger rings.
-    const pattern = regular({ count: 4 + i, gap: deg(9), phase: i * 17 });
-    return stroke(curve, { width, variance: 'outward', dashes: { pattern, affectsContour: false }, cap: 'round' });
-  }
-  return stroke(curve, { width, variance: 'outward' });
+  // Every ring follows the same rule: two dense regions, opposite each
+  // other. Steps and ratio grow with the ring so the shortest segments stay
+  // about the same size in world units on small and large rings.
+  const shape = { cycles: 2, steps: 5 + Math.floor(i / 2), ratio: 8 + i, gap: deg(9) };
+  // The dense region is centred on the shortest segment. Find where that
+  // falls with no rotation, then rotate so it sits at this ring's angle.
+  const flat = rhythm(shape);
+  const shortest = flat.slice(0, flat.length / 2).reduce((a, b) => (b[1] < a[1] ? b : a));
+  const pattern = rhythm({ ...shape, phase: i * TURN - (shortest[0] + shortest[1] / 2) });
+  const busy = frequency(pattern);
+  const width = (u: number) => 9 + SWELL * Math.pow(busy(u), 2);
+  return stroke(curve, { width, variance: 'outward', dashes: { pattern, affectsContour: false }, cap: 'butt' });
 }
 
 // The seed is drawn, and the first ring follows its expanded contour.
