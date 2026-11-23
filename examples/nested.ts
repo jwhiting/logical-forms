@@ -1,13 +1,14 @@
 // A canvas filled outward from one seed shape. Each layer is a stroke along
 // the expanded contour of the layer before it, and each layer changes the
-// rules a little: thickness modulation gains cycles and depth, and some
-// layers are interrupted. Because every layer follows the real contour of the
-// previous one, bumps and gaps echo outward and slowly smooth away.
+// rules a little: thickness modulation gains cycles and depth, and two layers
+// in three are interrupted, either regularly or with a rhythm of swelling and
+// shrinking segment lengths. Interruptions are only drawn; every contour
+// follows the uninterrupted ring, so only thickness echoes outward.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Curve, Form, Layer } from '../src/index.ts';
 import {
-  regularPolygon, fill, stroke, wave, union, outline, renderPNG, renderSVG,
+  regularPolygon, fill, stroke, wave, regular, rhythm, union, outline, renderPNG, renderSVG,
 } from '../src/index.ts';
 
 const HALF = 600; // the canvas is 2 * HALF world units square
@@ -34,17 +35,25 @@ function layerForm(curve: Curve, i: number): Form {
     cycles: 3 + (i % 7),
     phase: i * 37,
   });
-  // Interrupted layers come in two kinds. On some the gaps are part of the
-  // form, so the next layer wraps each segment. On others the gaps are only
-  // drawn: the next layer carries on as if the ring were whole.
-  if (i % 5 === 3) {
-    const affectsContour = i % 10 === 3;
-    const dashes = { count: 3 + i, gap: 150 / (3 + i), phase: i * 11, affectsContour };
-    return stroke(curve, { width, dashes, cap: 'round' });
+  // Every interruption is render-only: contours always follow the whole ring.
+  // Gaps are sized in world units so they look the same on small and large rings.
+  const deg = (units: number) => (units / curve.length) * 360;
+  const cap = i % 4 === 1 ? 'butt' : 'round';
+  if (i % 3 === 1) {
+    // Rhythmic: segment lengths swell and shrink round the loop.
+    const pattern = rhythm({
+      cycles: 1 + (i % 4),
+      steps: 4 + Math.floor(i / 5),
+      ratio: 8 + i / 2,
+      gap: deg(9),
+      phase: i * 29,
+    });
+    return stroke(curve, { width, dashes: { pattern, affectsContour: false }, cap });
   }
-  if (i % 5 === 0 && i > 0) {
-    const dashes = { count: 5 + (i % 3), gap: 14, phase: i * 23, affectsContour: false };
-    return stroke(curve, { width, dashes, cap: i % 2 ? 'round' : 'butt' });
+  if (i % 3 === 2) {
+    // Regular: equal segments, more of them on larger rings.
+    const pattern = regular({ count: 4 + i, gap: deg(9), phase: i * 17 });
+    return stroke(curve, { width, dashes: { pattern, affectsContour: false }, cap });
   }
   return stroke(curve, { width });
 }

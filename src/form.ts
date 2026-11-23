@@ -22,13 +22,18 @@ export interface Form {
 
 export type WidthFn = (u: number) => number;
 
+/** Segments round the loop as [start, length] pairs in degrees (360 = the whole loop). */
+export type Pattern = [number, number][];
+
 export interface Dashes {
-  /** Number of segments the loop is split into. */
-  count: number;
-  /** Size of each gap, in degrees of the loop (360 = the whole loop). */
-  gap: number;
-  /** Where the first segment starts, in degrees of the loop. */
+  /** Regular interruption: number of equal segments the loop is split into. */
+  count?: number;
+  /** Regular interruption: size of each gap, in degrees of the loop. */
+  gap?: number;
+  /** Regular interruption: where the first segment starts, in degrees of the loop. */
   phase?: number;
+  /** Any other interruption: explicit segments, e.g. from `rhythm`. Takes precedence over count and gap. */
+  pattern?: Pattern;
   /**
    * Whether the gaps are part of the form's contour (default true). When
    * false the interruption only affects rendering: contours derived from the
@@ -95,6 +100,46 @@ export function wave(opts: { base: number; amp: number; cycles: number; phase?: 
   return (u) => base + amp * Math.sin(u * cycles * TAU + ph);
 }
 
+/** Equal segments separated by equal gaps. */
+export function regular(opts: { count: number; gap: number; phase?: number }): Pattern {
+  const count = Math.max(1, Math.round(opts.count));
+  const period = 360 / count;
+  const out: Pattern = [];
+  for (let k = 0; k < count; k++) out.push([(opts.phase ?? 0) + k * period, period - opts.gap]);
+  return out;
+}
+
+/**
+ * Segments whose lengths oscillate: long, shorter, shorter still, down to
+ * very short, then progressively back out to long. Gaps stay constant.
+ *
+ * - cycles: how many long-short-long oscillations fit round the loop.
+ * - steps: how many segments it takes to get from longest to shortest.
+ * - ratio: longest segment length divided by shortest.
+ * - gap: degrees between segments.
+ * - phase: where the first (longest) segment starts.
+ */
+export function rhythm(opts: { cycles: number; steps: number; ratio: number; gap: number; phase?: number }): Pattern {
+  const cycles = Math.max(1, Math.round(opts.cycles));
+  const steps = Math.max(2, Math.round(opts.steps));
+  const weights: number[] = [];
+  for (let j = 0; j < steps; j++) weights.push(Math.pow(opts.ratio, 1 - j / (steps - 1)));
+  for (let j = steps - 2; j >= 1; j--) weights.push(weights[j]);
+  const span = 360 / cycles;
+  const room = span - weights.length * opts.gap;
+  if (!(room > 0)) throw new Error('rhythm: gaps leave no room for segments');
+  const scale = room / weights.reduce((a, b) => a + b, 0);
+  const out: Pattern = [];
+  for (let c = 0; c < cycles; c++) {
+    let at = (opts.phase ?? 0) + c * span;
+    for (const w of weights) {
+      out.push([at, w * scale]);
+      at += w * scale + opts.gap;
+    }
+  }
+  return out;
+}
+
 /**
  * A band of some thickness following a curve: the donut, when the curve is a
  * circle. Thickness may vary round the loop, and the loop may be interrupted
@@ -131,27 +176,37 @@ export function stroke(curve: Curve, opts: StrokeOpts): Form {
     };
   }
 
-  const count = Math.max(1, Math.round(dashes.count));
-  const period = 1 / count;
-  const dashLen = period - dashes.gap / 360;
-  if (!(dashLen > 0)) throw new Error('dashes: gaps leave no room for segments');
-  const phaseU = (dashes.phase ?? 0) / 360;
+  const pattern = dashes.pattern ?? regular({ count: dashes.count ?? 1, gap: dashes.gap ?? 0, phase: dashes.phase });
+  const count = pattern.length;
+  const s0 = pattern[0][0] / 360;
+  // Per segment, in loop units relative to the first start: start, length, distance to the next start.
+  const S = new Float64Array(count);
+  const D = new Float64Array(count);
+  const P = new Float64Array(count);
+  for (let k = 0; k < count; k++) {
+    S[k] = pattern[k][0] / 360 - s0;
+    D[k] = pattern[k][1] / 360;
+  }
+  for (let k = 0; k < count; k++) {
+    P[k] = (k + 1 < count ? S[k + 1] : 1) - S[k];
+    if (!(D[k] > 0) || D[k] > P[k] + 1e-12) throw new Error('dashes: segments must be positive, ordered and not overlap');
+  }
   const round = opts.cap === 'round';
   const envelope =
     dashes.affectsContour === false ? stroke(curve, { width: opts.width, band: opts.band }) : undefined;
 
   // Per segment: how far the solid core is inset at each end, and the cap discs.
   const lo = new Float64Array(count);
-  const hi = new Float64Array(count).fill(dashLen);
+  const hi = D.slice();
   const caps = new Float64Array(count * 6); // start x,y,r then end x,y,r
   if (round) {
     for (let k = 0; k < count; k++) {
-      const us = phaseU + k * period;
-      const ue = us + dashLen;
-      const hs = Math.min(W(mod(us, 1)) / 2 / L, dashLen / 2);
-      const he = Math.min(W(mod(ue, 1)) / 2 / L, dashLen / 2);
+      const us = s0 + S[k];
+      const ue = us + D[k];
+      const hs = Math.min(W(mod(us, 1)) / 2 / L, D[k] / 2);
+      const he = Math.min(W(mod(ue, 1)) / 2 / L, D[k] / 2);
       lo[k] = hs;
-      hi[k] = dashLen - he;
+      hi[k] = D[k] - he;
       const ps = curve.point(mod(us + hs, 1));
       const pe = curve.point(mod(ue - he, 1));
       caps.set([ps[0], ps[1], Math.min(W(mod(us + hs, 1)) / 2, hs * L)], k * 6);
@@ -170,17 +225,23 @@ export function stroke(curve: Curve, opts: StrokeOpts): Form {
       if (hit.d === Infinity) return band;
       let v = hit.d - W(hit.u) / 2;
 
-      const t = mod(hit.u - phaseU, 1);
-      let k = Math.floor(t / period);
-      if (k >= count) k = count - 1;
-      const tl = t - k * period;
+      const t = mod(hit.u - s0, 1);
+      let k = 0;
+      for (let a = 0, b = count - 1; a <= b; ) {
+        const m = (a + b) >> 1;
+        if (S[m] <= t) {
+          k = m;
+          a = m + 1;
+        } else b = m - 1;
+      }
+      const tl = t - S[k];
       const next = k + 1 === count ? 0 : k + 1;
       const prev = k === 0 ? count - 1 : k - 1;
 
       // Signed distance along the loop to this segment's solid core.
       let a: number;
-      if (tl < lo[k]) a = Math.min(lo[k] - tl, tl + period - hi[prev]);
-      else if (tl > hi[k]) a = Math.min(tl - hi[k], period - tl + lo[next]);
+      if (tl < lo[k]) a = Math.min(lo[k] - tl, tl + P[prev] - hi[prev]);
+      else if (tl > hi[k]) a = Math.min(tl - hi[k], P[k] - tl + lo[next]);
       else a = -Math.min(tl - lo[k], hi[k] - tl);
       v = Math.max(v, a * L);
 

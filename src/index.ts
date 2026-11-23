@@ -1,7 +1,7 @@
 export type { Bounds, Curve, Hit, PolyOpts } from './curve.ts';
 export { Circle, PolyCurve, circle, polygon, regularPolygon, mod, TAU } from './curve.ts';
-export type { Form, WidthFn, Dashes, StrokeOpts } from './form.ts';
-export { fill, stroke, wave, offset, union, intersect, subtract, translate } from './form.ts';
+export type { Form, WidthFn, Dashes, Pattern, StrokeOpts } from './form.ts';
+export { fill, stroke, wave, regular, rhythm, offset, union, intersect, subtract, translate } from './form.ts';
 export type { ContourOpts, OutlineOpts } from './contour.ts';
 export { contours, outline, expand } from './contour.ts';
 export type { Layer, RenderOpts } from './render.ts';
