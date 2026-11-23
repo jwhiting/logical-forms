@@ -178,6 +178,15 @@ export function frequency(pattern: Pattern): WidthFn {
   const hi = Math.max(...val);
   if (hi - lo < 1e-9) return () => 0;
   for (let k = 0; k < n; k++) val[k] = (val[k] - lo) / (hi - lo);
+  // Slope at each centre, from its neighbours either side (wrapping round).
+  const slope: number[] = [];
+  for (let k = 0; k < n; k++) {
+    const a = (k + n - 1) % n;
+    const b = (k + 1) % n;
+    const ca = k === 0 ? centre[a] - 1 : centre[a];
+    const cb = k === n - 1 ? centre[b] + 1 : centre[b];
+    slope.push(cb > ca ? (val[b] - val[a]) / (cb - ca) : 0);
+  }
   return (u) => {
     const t = mod(u - s0 / 360, 1);
     let k = -1;
@@ -192,8 +201,20 @@ export function frequency(pattern: Pattern): WidthFn {
     const i1 = (i0 + 1) % n;
     const c0 = k < 0 ? centre[n - 1] - 1 : centre[i0];
     const c1 = i0 === n - 1 ? centre[0] + 1 : centre[i1];
-    const f = c1 > c0 ? (t - c0) / (c1 - c0) : 0;
-    return val[i0] + (val[i1] - val[i0]) * f;
+    const h = c1 - c0;
+    if (!(h > 0)) return val[i0];
+    // Smooth curve through the segment centres (cubic Hermite), so the
+    // profile has no corners: its slope is continuous everywhere, and it is
+    // flat at the busiest and quietest points.
+    const f = (t - c0) / h;
+    const f2 = f * f;
+    const f3 = f2 * f;
+    const v =
+      (2 * f3 - 3 * f2 + 1) * val[i0] +
+      (f3 - 2 * f2 + f) * h * slope[i0] +
+      (-2 * f3 + 3 * f2) * val[i1] +
+      (f3 - f2) * h * slope[i1];
+    return v < 0 ? 0 : v > 1 ? 1 : v;
   };
 }
 

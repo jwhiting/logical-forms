@@ -321,9 +321,37 @@ export class PolyCurve implements Curve {
       return;
     }
     hit.d = Math.sqrt(best);
-    const cum = this.cum;
-    let u = (cum[bi] + bt * (cum[bi + 1] - cum[bi])) / this.length;
-    if (u >= 1) u -= 1;
+    // Position along the loop. Beyond an outward corner of the polyline a
+    // whole wedge of points shares one nearest vertex; giving them all the
+    // same u would make anything driven by u (thickness) step at every
+    // vertex. So each vertex owns a short stretch of u, spread across its
+    // wedge, and the segments either side give up that much.
+    const { cum, pts, n } = this;
+    const VERTEX_SHARE = 0.5;
+    let s: number;
+    if (bt > 0 && bt < 1) {
+      const len = cum[bi + 1] - cum[bi];
+      const q = Math.min(len / 4, VERTEX_SHARE);
+      s = cum[bi] + q + bt * (len - 2 * q);
+    } else {
+      const v = bt === 0 ? bi : bi + 1 === n ? 0 : bi + 1;
+      const pv = v === 0 ? n - 1 : v - 1;
+      const nv = v + 1 === n ? 0 : v + 1;
+      const vx = pts[2 * v];
+      const vy = pts[2 * v + 1];
+      const lp = cum[pv + 1] - cum[pv];
+      const ln = cum[v + 1] - cum[v];
+      const ex = x - vx;
+      const ey = y - vy;
+      // How far the point lies past the end of the previous segment, and before the start of the next.
+      const past = Math.max(0, (ex * (vx - pts[2 * pv]) + ey * (vy - pts[2 * pv + 1])) / (lp || 1));
+      const before = Math.max(0, -(ex * (pts[2 * nv] - vx) + ey * (pts[2 * nv + 1] - vy)) / (ln || 1));
+      const phi = past + before > 0 ? past / (past + before) : 0.5;
+      s = cum[v] + phi * Math.min(ln / 4, VERTEX_SHARE) - (1 - phi) * Math.min(lp / 4, VERTEX_SHARE);
+    }
+    let u = s / this.length;
+    if (u < 0) u += 1;
+    else if (u >= 1) u -= 1;
     hit.u = u;
   }
 

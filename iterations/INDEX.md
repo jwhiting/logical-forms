@@ -14,3 +14,4 @@
 | 10 | 9 | Circle seed; every layer varies, thickest where interruptions are frequent |
 | 11 | 10 | Extreme thickness where interruptions are frequent |
 | 12 | 11 | A semicircular bump in one layer's path |
+| 13 | 12 | Crease healing off; thickness made smooth |
