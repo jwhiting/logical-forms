@@ -1,0 +1,88 @@
+# logical-forms
+
+Procedural art built from **logical shapes**. A shape is described by what it
+is (a circle, a band of some thickness along a path, a band with gaps), not
+by polygons or pixels. Pixels and vector paths are only made at the end, when
+a picture is exported.
+
+The central idea: any shape's outline can be pushed outward and become the
+path of a new shape. Doing that repeatedly fills a canvas with nested rings,
+and each ring can follow its own rules.
+
+![Latest iteration](iterations/018/nested.png)
+
+## Resuming the Claude session
+
+This project is being developed in one long Claude Code session.
+
+- **Session id:** `00162378-27d4-49f5-985e-0702f45be4fc`
+- **Start in this folder:** `/Users/jwhiting/Desktop` (the session was
+  started there, not in this repo, and resuming looks it up by folder)
+
+```sh
+cd /Users/jwhiting/Desktop
+claude --resume 00162378-27d4-49f5-985e-0702f45be4fc
+```
+
+If that session cannot be resumed, a fresh session started anywhere can pick
+the work up from this repo: `CLAUDE.md` holds the working procedure,
+`JOURNAL.md` the story so far, and `iterations/` the full record.
+
+## Running it
+
+Needs Node 24 or later. There are no dependencies to install.
+
+```sh
+npm run nested    # the piece        -> out/nested.png, out/nested.svg
+npm run gallery   # reference sheet  -> out/gallery.png, out/gallery.svg
+```
+
+The piece takes about 100 seconds to render. Options, set in the
+environment:
+
+| Option | Effect |
+|---|---|
+| `HEAL=0` | Switch crease healing off (about 35 seconds) |
+| `CLOSEUP="cx,cy,half"` | Render only that window, enlarged, to `out/closeup.png` |
+| `LAYERS=n` | Stop after n rings |
+| `SWELL=n` | Extra thickness at the centre of a dense region (default 18) |
+| `APEX=n` | Size of the apex dot, as a multiple of the thickness around it (default 2) |
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `src/curve.ts` | Closed paths: circles, polygons, traced outlines, and `bump` |
+| `src/form.ts` | Shapes on paths: `fill`, `stroke` (thickness, gaps, caps), patterns such as `rhythm` |
+| `src/contour.ts` | Tracing a shape's outline and expanding it; crease measuring and healing |
+| `src/render.ts` | PNG and SVG export |
+| `examples/nested.ts` | **The piece**: the current iteration of the artwork |
+| `examples/gallery.ts` | A reference sheet of the basic shapes |
+| `iterations/` | The record of every iteration (see below) |
+| `JOURNAL.md` | The story of the work in order, one entry per iteration |
+| `CLAUDE.md` | Working procedure for Claude |
+
+## Iterations
+
+The work advances in numbered iterations, each a conceptual step. Any of
+them can be referred to by number at any time.
+
+- `iterations/INDEX.md` lists them all with their parents.
+- `iterations/NNN/notes.md` records what changed, why, and what was observed.
+- `iterations/NNN/nested.png` is the render at that iteration.
+- The git tag `iter-N` holds the full code at that iteration, so
+  `git show iter-12:examples/nested.ts` shows the piece as it was at 12.
+
+## The piece as it stands (iteration 18)
+
+- It starts from a circle. Each ring follows the expanded outline of the
+  ring before it.
+- Rings alternate. A **dotted ring** has two regions of dense interruption,
+  opposite each other, where the band swells outward into one large dot.
+  The ring after it is a **plain line**.
+- Each dotted ring is turned 30 degrees from the last dotted ring, so the
+  dots form two spiral arms.
+- The tenth ring carries six semicircular bumps, 60 degrees apart.
+- Gaps are only drawn; outlines follow the whole ring, so only thickness and
+  bumps are passed outward.
+- Sharp creases that develop in the outlines are healed automatically.

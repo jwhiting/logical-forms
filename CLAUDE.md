@@ -29,7 +29,9 @@ To make iteration N:
 2. Change the piece and/or framework, then `npm run nested`.
 3. Copy `out/nested.png` to `iterations/NNN/nested.png`.
 4. Write `iterations/NNN/notes.md` and add a line to `iterations/INDEX.md`.
-5. Commit everything as `Iteration N: <title>` and tag it `iter-N`.
+5. Add a short entry to `JOURNAL.md` and update its "Where things stand"
+   section; update the image and "The piece as it stands" in `README.md`.
+6. Commit everything as `Iteration N: <title>` and tag it `iter-N`.
 
 To look at or borrow from iteration K: read `iterations/KKK/notes.md`, view
 `iterations/KKK/nested.png`, and get its code with
