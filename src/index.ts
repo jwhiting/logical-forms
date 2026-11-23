@@ -3,6 +3,6 @@ export { Circle, PolyCurve, circle, polygon, regularPolygon, mod, TAU } from './
 export type { Form, WidthFn, Dashes, Pattern, StrokeOpts } from './form.ts';
 export { fill, stroke, wave, swell, regular, rhythm, offset, union, intersect, subtract, translate } from './form.ts';
 export type { ContourOpts, OutlineOpts } from './contour.ts';
-export { contours, outline, expand } from './contour.ts';
+export { contours, outline, expand, dipRadius } from './contour.ts';
 export type { Layer, RenderOpts } from './render.ts';
 export { renderPNG, renderSVG } from './render.ts';

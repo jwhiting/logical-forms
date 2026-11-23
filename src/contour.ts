@@ -163,6 +163,12 @@ export interface OutlineOpts {
   origin?: [number, number];
   /** Keep only the outer extent, ignoring holes. Default true. */
   outer?: boolean;
+  /**
+   * Heal creases: any inward dip tighter than this radius comes back as a
+   * smooth arc of this radius. Bumps and gentler dips are left exactly as
+   * they were. Done by expanding this much too far and pulling back.
+   */
+  heal?: number;
 }
 
 /**
@@ -184,8 +190,43 @@ export function outline(shown: Form, opts: OutlineOpts = {}): PolyCurve[] {
   const base = keep(contours(form, trace));
   if (base.length === 0) return [];
   const cell = opts.cell ?? 0;
-  const solid = fill(base, Math.abs(amount) * 1.5 + 4 * cell + 1e-6);
-  return keep(contours(solid, { ...trace, level: amount }));
+  const heal = Math.max(0, opts.heal ?? 0);
+  const solid = fill(base, (Math.abs(amount) + heal) * 1.5 + 4 * cell + 1e-6);
+  const far = keep(contours(solid, { ...trace, level: amount + heal }));
+  if (heal === 0 || far.length === 0) return far;
+  const overshoot = fill(far, heal * 1.5 + 4 * cell + 1e-6);
+  return keep(contours(overshoot, { ...trace, level: -heal }));
+}
+
+/**
+ * How tight the tightest inward dip of a loop is, as a radius of curvature.
+ * Infinity for a loop with no dips; near zero for a crease. Measured over
+ * chords of about `spacing` units, so features smaller than that are averaged.
+ */
+export function dipRadius(curve: PolyCurve, spacing = 8): number {
+  const n = Math.max(8, Math.round(curve.length / spacing));
+  const chord = curve.length / n;
+  let tightest = Infinity;
+  let [px, py] = curve.point((n - 1) / n);
+  let [cx, cy] = curve.point(0);
+  for (let k = 1; k <= n; k++) {
+    const [nx, ny] = curve.point(k / n);
+    const ax = cx - px;
+    const ay = cy - py;
+    const bx = nx - cx;
+    const by = ny - cy;
+    const cross = ax * by - ay * bx;
+    // Loops run counter-clockwise, so a clockwise turn is an inward dip.
+    if (cross < 0) {
+      const angle = Math.atan2(-cross, ax * bx + ay * by);
+      if (angle > 0) tightest = Math.min(tightest, chord / angle);
+    }
+    px = cx;
+    py = cy;
+    cx = nx;
+    cy = ny;
+  }
+  return tightest;
 }
 
 /** A new solid form whose edge is the expanded contour of another. */
