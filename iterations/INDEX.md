@@ -10,3 +10,4 @@
 | 6 | 5 | Study: first variance layer exaggerated to show creases forming |
 | 7 | 6 | Creases detected and healed automatically |
 | 8 | 7 | Healing triggers only at an actual crease, then stays on |
+| 9 | 8 | Healing radius starts small and grows gradually |
