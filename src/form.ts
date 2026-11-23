@@ -49,8 +49,7 @@ export interface StrokeOpts {
    * Where varying thickness goes. 'both' (default) keeps the band centred on
    * the curve, so thick parts push out and in equally. 'outward' holds the
    * inner edge at a constant distance from the curve (half the minimum width)
-   * and puts all the variation on the outer edge. Interrupted segments get
-   * butt ends in this mode.
+   * and puts all the variation on the outer edge.
    */
   variance?: 'both' | 'outward';
   dashes?: Dashes;
@@ -159,6 +158,46 @@ export function rhythm(opts: { cycles: number; steps: number; ratio: number; gap
 }
 
 /**
+ * How frequent a pattern's interruptions are at each point round the loop,
+ * from 0 where its segments are longest to 1 where they are shortest. Use it
+ * to drive thickness, e.g. `(u) => base + amp * f(u)`. A regular pattern is
+ * equally frequent everywhere and gives 0.
+ */
+export function frequency(pattern: Pattern): WidthFn {
+  const n = pattern.length;
+  if (n < 2) return () => 0;
+  const s0 = pattern[0][0];
+  const centre: number[] = [];
+  const val: number[] = [];
+  for (let k = 0; k < n; k++) {
+    const next = k + 1 < n ? pattern[k + 1][0] : s0 + 360;
+    centre.push((pattern[k][0] - s0 + pattern[k][1] / 2) / 360);
+    val.push(-Math.log(next - pattern[k][0]));
+  }
+  const lo = Math.min(...val);
+  const hi = Math.max(...val);
+  if (hi - lo < 1e-9) return () => 0;
+  for (let k = 0; k < n; k++) val[k] = (val[k] - lo) / (hi - lo);
+  return (u) => {
+    const t = mod(u - s0 / 360, 1);
+    let k = -1;
+    for (let a = 0, b = n - 1; a <= b; ) {
+      const m = (a + b) >> 1;
+      if (centre[m] <= t) {
+        k = m;
+        a = m + 1;
+      } else b = m - 1;
+    }
+    const i0 = k < 0 ? n - 1 : k;
+    const i1 = (i0 + 1) % n;
+    const c0 = k < 0 ? centre[n - 1] - 1 : centre[i0];
+    const c1 = i0 === n - 1 ? centre[0] + 1 : centre[i1];
+    const f = c1 > c0 ? (t - c0) / (c1 - c0) : 0;
+    return val[i0] + (val[i1] - val[i0]) * f;
+  };
+}
+
+/**
  * A band of some thickness following a curve: the donut, when the curve is a
  * circle. Thickness may vary round the loop, and the loop may be interrupted
  * into segments with butt or round ends.
@@ -223,9 +262,29 @@ export function stroke(curve: Curve, opts: StrokeOpts): Form {
     P[k] = (k + 1 < count ? S[k + 1] : 1) - S[k];
     if (!(D[k] > 0) || D[k] > P[k] + 1e-12) throw new Error('dashes: segments must be positive, ordered and not overlap');
   }
-  const round = opts.cap === 'round' && !outward;
+  const round = opts.cap === 'round';
   const envelope =
     dashes.affectsContour === false ? stroke(curve, { width: opts.width, variance: opts.variance, band: opts.band }) : undefined;
+
+  // A round cap is a disc spanning the band. In outward mode the band is not
+  // centred on the curve, so the disc is shifted outward along the normal.
+  const capAt = (u: number, reach: number): [number, number, number] => {
+    const um = mod(u, 1);
+    const w = W(um);
+    let [x, y] = curve.point(um);
+    if (outward) {
+      const e = 0.5 / L;
+      const a = curve.point(mod(um - e, 1));
+      const b = curve.point(mod(um + e, 1));
+      const tx = b[0] - a[0];
+      const ty = b[1] - a[1];
+      const tl = Math.hypot(tx, ty) || 1;
+      const shift = w / 2 - inner;
+      x += (ty / tl) * shift;
+      y -= (tx / tl) * shift;
+    }
+    return [x, y, Math.min(w / 2, reach)];
+  };
 
   // Per segment: how far the solid core is inset at each end, and the cap discs.
   const lo = new Float64Array(count);
@@ -239,10 +298,8 @@ export function stroke(curve: Curve, opts: StrokeOpts): Form {
       const he = Math.min(W(mod(ue, 1)) / 2 / L, D[k] / 2);
       lo[k] = hs;
       hi[k] = D[k] - he;
-      const ps = curve.point(mod(us + hs, 1));
-      const pe = curve.point(mod(ue - he, 1));
-      caps.set([ps[0], ps[1], Math.min(W(mod(us + hs, 1)) / 2, hs * L)], k * 6);
-      caps.set([pe[0], pe[1], Math.min(W(mod(ue - he, 1)) / 2, he * L)], k * 6 + 3);
+      caps.set(capAt(us + hs, hs * L), k * 6);
+      caps.set(capAt(ue - he, he * L), k * 6 + 3);
     }
   }
   const disc = (o: number, x: number, y: number): number =>

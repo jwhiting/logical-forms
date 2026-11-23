@@ -1,14 +1,15 @@
-// A canvas filled outward from one seed shape. Each layer is a stroke along
-// the expanded contour of the layer before it, and each layer changes the
-// rules a little: thickness is constant except on an occasional layer that
-// undulates, and two layers in three are interrupted, either regularly or with a rhythm of swelling and
-// shrinking segment lengths. Interruptions are only drawn; every contour
-// follows the uninterrupted ring, so only thickness variance echoes outward.
+// A canvas filled outward from a circle. Each layer is a stroke along the
+// expanded contour of the layer before it. Every layer varies in thickness,
+// outward only, and two layers in three are interrupted: regularly, or with a
+// rhythm of swelling and shrinking segment lengths, where the band is
+// thickest where the interruptions come fastest. Interruptions are only
+// drawn; contours follow the uninterrupted ring, so thickness is what echoes
+// outward. Creases that develop are healed gradually.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Curve, Form, Layer } from '../src/index.ts';
 import {
-  regularPolygon, fill, stroke, swell, regular, rhythm, union, outline, dipRadius, renderPNG, renderSVG,
+  circle, fill, stroke, swell, regular, rhythm, frequency, union, outline, dipRadius, renderPNG, renderSVG,
 } from '../src/index.ts';
 
 const HALF = 600; // the canvas is 2 * HALF world units square
@@ -33,30 +34,16 @@ const ramp = (t: number): string => {
   return '#' + a.map((v, c) => Math.round(v + (b[c] - v) * k).toString(16).padStart(2, '0')).join('');
 };
 
-// Undulations round the loop for each successive layer that varies its thickness.
-const VARIANCE_CYCLES = [5, 3, 8, 4, 11];
-
 /** The rule for layer i: how the stroke along its curve is shaped. */
 function layerForm(curve: Curve, i: number): Form {
-  // Thickness is constant by default. Once in a while a layer adds variance,
-  // and because contours follow thickness, its bumps shape every layer after it.
-  if (i % 9 === 6) {
-    const k = Math.floor(i / 9);
-    // Variance is outward only: the inner edge stays parallel to the layer
-    // before, and the swelling goes entirely into the outer edge.
-    // The first variance layer is exaggerated to show how the valleys between
-    // its lobes sharpen into creases as later layers expand around it.
-    const amp = k === 0 ? 36 : 14;
-    const width = swell({ base: 9, amp, cycles: VARIANCE_CYCLES[k % VARIANCE_CYCLES.length], phase: i * 37 });
-    return stroke(curve, { width, variance: 'outward' });
-  }
-  const width = 9;
   // Every interruption is render-only: contours always follow the whole ring.
   // Gaps are sized in world units so they look the same on small and large rings.
   const deg = (units: number) => (units / curve.length) * 360;
-  const cap = i % 4 === 1 ? 'butt' : 'round';
+  // Every layer varies in thickness, outward only: the inner edge stays
+  // parallel to the layer before and the swelling goes into the outer edge.
   if (i % 3 === 1) {
-    // Rhythmic: segment lengths swell and shrink round the loop.
+    // Rhythmic: segment lengths swell and shrink round the loop, and the
+    // band is thickest where the interruptions come fastest.
     const pattern = rhythm({
       cycles: 1 + (i % 4),
       steps: 4 + Math.floor(i / 5),
@@ -64,18 +51,21 @@ function layerForm(curve: Curve, i: number): Form {
       gap: deg(9),
       phase: i * 29,
     });
-    return stroke(curve, { width, dashes: { pattern, affectsContour: false }, cap });
+    const busy = frequency(pattern);
+    const width = (u: number) => 9 + 16 * Math.pow(busy(u), 1.5);
+    return stroke(curve, { width, variance: 'outward', dashes: { pattern, affectsContour: false }, cap: 'butt' });
   }
+  const width = swell({ base: 9, amp: 6, cycles: 3 + (i % 7), phase: i * 37 });
   if (i % 3 === 2) {
     // Regular: equal segments, more of them on larger rings.
     const pattern = regular({ count: 4 + i, gap: deg(9), phase: i * 17 });
-    return stroke(curve, { width, dashes: { pattern, affectsContour: false }, cap });
+    return stroke(curve, { width, variance: 'outward', dashes: { pattern, affectsContour: false }, cap: 'round' });
   }
-  return stroke(curve, { width });
+  return stroke(curve, { width, variance: 'outward' });
 }
 
 // The seed is drawn, and the first ring follows its expanded contour.
-const seedForm = fill(regularPolygon(3, 45));
+const seedForm = fill(circle(40));
 const seed = outline(seedForm, { expand: 22, cell: 0.5, origin });
 const layers: Layer[] = [{ form: seedForm, color: ramp(0) }];
 
