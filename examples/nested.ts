@@ -9,7 +9,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Curve, Form, Layer } from '../src/index.ts';
 import {
-  circle, fill, stroke, swell, regular, rhythm, frequency, union, outline, dipRadius, renderPNG, renderSVG,
+  circle, bump, fill, stroke, swell, regular, rhythm, frequency, union, outline, dipRadius, renderPNG, renderSVG,
 } from '../src/index.ts';
 
 const HALF = 600; // the canvas is 2 * HALF world units square
@@ -21,6 +21,7 @@ const HEAL_MAX = 160; // where the healing radius stops growing
 let healRadius = 0; // 0 means healing is off
 let previousTightest = Infinity;
 const origin: [number, number] = [0, 0];
+const BUMP = { layer: 9, at: 60, radius: 55 }; // which layer bumps, where round the loop (degrees), how big
 const healed: string[] = [];
 const dips: string[] = [];
 
@@ -73,6 +74,8 @@ let curves: Curve[] = seed;
 const reach = HALF * Math.SQRT2 + 40;
 const t0 = Date.now();
 for (let i = 0; i < 80 && curves.length > 0; i++) {
+  // One layer's path takes a semicircular detour; later layers wrap round it.
+  if (i === BUMP.layer) curves = curves.map((c) => bump(c, { at: BUMP.at, radius: BUMP.radius, origin }));
   const form = union(...curves.map((c) => layerForm(c, i)));
   layers.push({ form, color: ramp(i / 48) });
   const b = form.bounds;

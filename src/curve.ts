@@ -363,3 +363,50 @@ export function regularPolygon(n: number, r: number, rotation = 90, cx = 0, cy =
   }
   return polygon(pts, { origin: [cx, cy] });
 }
+
+/**
+ * Add a semicircular bump to a loop. Travelling round the loop, the path
+ * turns 90 degrees to the right (outward), sweeps a half circle to the left,
+ * arrives back on its line and turns 90 degrees right to carry on.
+ *
+ * - at: where the middle of the bump sits, in degrees of the loop.
+ * - radius: radius of the half circle, in world units.
+ */
+export function bump(curve: Curve, opts: { at: number; radius: number; origin?: [number, number] }): PolyCurve {
+  const L = curve.length;
+  const mid = mod(opts.at / 360, 1);
+  // The feet of the bump are found by walking along the loop, then the half
+  // circle is built on the straight line between them.
+  let reach = opts.radius / L;
+  let A = curve.point(mid - reach);
+  let B = curve.point(mid + reach);
+  for (let it = 0; it < 8; it++) {
+    const chord = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1;
+    reach *= (2 * opts.radius) / chord;
+    A = curve.point(mid - reach);
+    B = curve.point(mid + reach);
+  }
+  const R = Math.hypot(B[0] - A[0], B[1] - A[1]) / 2;
+  const dx = (B[0] - A[0]) / (2 * R);
+  const dy = (B[1] - A[1]) / (2 * R);
+  const mx = (A[0] + B[0]) / 2;
+  const my = (A[1] + B[1]) / 2;
+
+  const pts: number[] = [];
+  // The half circle, from A round the outside to B. Right of travel is (dy, -dx).
+  const arcN = Math.max(16, Math.ceil((Math.PI * R) / 1.5));
+  for (let k = 0; k <= arcN; k++) {
+    const th = (k / arcN) * Math.PI;
+    const c = -Math.cos(th) * R;
+    const sn = Math.sin(th) * R;
+    pts.push(mx + c * dx + sn * dy, my + c * dy - sn * dx);
+  }
+  // The rest of the loop, from B on round to A.
+  const rest = 1 - 2 * reach;
+  const n = Math.max(8, Math.ceil((rest * L) / 1.5));
+  for (let k = 1; k < n; k++) {
+    const p = curve.point(mid + reach + (rest * k) / n);
+    pts.push(p[0], p[1]);
+  }
+  return new PolyCurve(pts, { origin: opts.origin });
+}

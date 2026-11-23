@@ -13,3 +13,4 @@
 | 9 | 8 | Healing radius starts small and grows gradually |
 | 10 | 9 | Circle seed; every layer varies, thickest where interruptions are frequent |
 | 11 | 10 | Extreme thickness where interruptions are frequent |
+| 12 | 11 | A semicircular bump in one layer's path |
