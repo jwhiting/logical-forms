@@ -34,11 +34,17 @@ function layerForm(curve: Curve, i: number): Form {
     cycles: 3 + (i % 7),
     phase: i * 37,
   });
+  // Interrupted layers come in two kinds. On some the gaps are part of the
+  // form, so the next layer wraps each segment. On others the gaps are only
+  // drawn: the next layer carries on as if the ring were whole.
   if (i % 5 === 3) {
-    return stroke(curve, { width, dashes: { count: 3 + i, gap: 150 / (3 + i), phase: i * 11 }, cap: 'round' });
+    const affectsContour = i % 10 === 3;
+    const dashes = { count: 3 + i, gap: 150 / (3 + i), phase: i * 11, affectsContour };
+    return stroke(curve, { width, dashes, cap: 'round' });
   }
-  if (i % 9 === 7) {
-    return stroke(curve, { width, dashes: { count: 3, gap: 6, phase: 60 }, cap: 'butt' });
+  if (i % 5 === 0 && i > 0) {
+    const dashes = { count: 5 + (i % 3), gap: 14, phase: i * 23, affectsContour: false };
+    return stroke(curve, { width, dashes, cap: i % 2 ? 'round' : 'butt' });
   }
   return stroke(curve, { width });
 }
