@@ -14,9 +14,12 @@ import {
 const HALF = 600; // the canvas is 2 * HALF world units square
 const GAP = 9; // space between one layer's edge and the next layer's edge
 const CELL = 2; // contour tracing resolution
-const HEAL = 160; // dips tighter than this radius are healed back to it
+const TRIGGER = 20; // a dip this tight counts as a crease and switches healing on
+const HEAL = 160; // while healing, dips tighter than this radius are smoothed back to it
+let healing = false;
 const origin: [number, number] = [0, 0];
 const healed: string[] = [];
+const dips: string[] = [];
 
 const stops = ['#f6e7c1', '#f2a65a', '#d1495b', '#6a4c93', '#1982c4', '#8ac926'];
 const ramp = (t: number): string => {
@@ -84,15 +87,19 @@ for (let i = 0; i < 80 && curves.length > 0; i++) {
   if (Math.min(-b.x0, b.x1, -b.y0, b.y1) > reach) break;
   // Drop specks so stray fragments do not seed their own rings.
   let next = outline(form, { expand: GAP + 5, cell: CELL, origin }).filter((c) => c.area > 400);
-  // Crease removal switches itself on: a contour is healed only when its
-  // tightest inward dip has become tighter than HEAL.
+  // Crease removal switches itself on when a contour's tightest inward dip
+  // reaches TRIGGER (a crease, or one step from it), and then stays on,
+  // healing every later contour's dips back to HEAL.
   const tightest = Math.min(...next.map((c) => dipRadius(c)));
-  if (tightest < HEAL) {
+  dips.push(`${i + 1}:${tightest === Infinity ? 'none' : tightest.toFixed(0)}`);
+  if (healing || tightest < TRIGGER) {
+    healing = true;
     next = outline(form, { expand: GAP + 5, cell: CELL, origin, heal: HEAL }).filter((c) => c.area > 400);
     healed.push(`${i + 1} (${tightest.toFixed(0)})`);
   }
   curves = next;
 }
+console.log(`tightest dip per contour, as layer:radius: ${dips.join(' ')}`);
 console.log(`healed contours, as layer (dip radius found): ${healed.join(', ') || 'none'}`);
 console.log(`${layers.length} layers derived in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 

@@ -9,3 +9,4 @@
 | 5 | 4 | Thickness variance pushes outward only |
 | 6 | 5 | Study: first variance layer exaggerated to show creases forming |
 | 7 | 6 | Creases detected and healed automatically |
+| 8 | 7 | Healing triggers only at an actual crease, then stays on |
