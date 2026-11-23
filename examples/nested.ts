@@ -26,7 +26,7 @@ const origin: [number, number] = [0, 0];
 // and LAYERS=n stops after n layers.
 const CLOSEUP = process.env.CLOSEUP?.split(',').map(Number);
 const MAX_LAYERS = Number(process.env.LAYERS ?? 80);
-const TURN = 30; // each ring's dense regions sit this many degrees further round than the last
+const TURN = 30; // each dotted ring's dense regions sit this many degrees further round than the last dotted ring
 const SWELL = Number(process.env.SWELL ?? 18); // extra thickness at the centre of a dense region, on top of 9
 const APEX = Number(process.env.APEX ?? 2); // the dot at the centre of a dense region is this many times the thickness around it
 // The tenth ring (index 9) carries six bumps, 60 degrees apart.
@@ -49,6 +49,10 @@ function layerForm(curve: Curve, i: number): Form {
   // Every interruption is render-only: contours always follow the whole ring.
   // Gaps are sized in world units so they look the same on small and large rings.
   const deg = (units: number) => (units / curve.length) * 360;
+  // Every second ring is a plain line: constant thickness, no interruptions.
+  // It gives the piece a calm contour between one dotted ring and the next.
+  if (i % 2 === 1) return stroke(curve, { width: 9 });
+  const angle = (i / 2) * TURN; // where this ring's dense regions sit
   // Every layer varies in thickness, outward only: the inner edge stays
   // parallel to the layer before and the swelling goes into the outer edge.
   // Every ring follows the same rule: two dense regions, opposite each
@@ -63,13 +67,14 @@ function layerForm(curve: Curve, i: number): Form {
   // The dense region is centred on the shortest segment. Find where that
   // falls with no rotation, then rotate so it sits at this ring's angle.
   const shortest = shortestOf(rhythm(shape));
-  const base = rhythm({ ...shape, phase: i * TURN - (shortest[0] + shortest[1] / 2) });
+  const base = rhythm({ ...shape, phase: angle - (shortest[0] + shortest[1] / 2) });
   const busy = frequency(base);
   // The apex: the shortest segment of each dense region is stretched to
   // APEX times its thickness and the band is that thick along it, so it
   // draws as one large dot. The other segments shrink very slightly to make
-  // room. The extra thickness falls away across the gaps either side of the
-  // dot, so the neighbouring segments keep the thickness they had.
+  // room. The extra thickness swells and falls away smoothly, reaching one
+  // dot-width to either side, so the near ends of the neighbouring segments
+  // are slightly thicker too.
   const apexSize = APEX * (9 + SWELL);
   const per = base.length / 2;
   const room = 180 - per * shape.gap;
@@ -85,11 +90,13 @@ function layerForm(curve: Curve, i: number): Form {
     pattern.push([at, l]);
     at += l + shape.gap;
   });
-  for (const seg of pattern) seg[0] += i * TURN - apexCentre;
+  for (const seg of pattern) seg[0] += angle - apexCentre;
   const peak = (u: number) => {
-    const d = Math.abs(((((u * 360 - i * TURN + 90) % 180) + 180) % 180) - 90); // degrees from the nearest apex centre
-    const f = 1 - (d - deg(apexSize) / 2) / shape.gap;
-    return f >= 1 ? 1 : f <= 0 ? 0 : f * f * (3 - 2 * f);
+    const d = Math.abs(((((u * 360 - angle + 90) % 180) + 180) % 180) - 90); // degrees from the nearest apex centre
+    // A smooth bell, one dot-width to either side of the centre, with no
+    // flat top and no corners where it starts or ends.
+    const f = d / deg(apexSize);
+    return f >= 1 ? 0 : Math.pow(Math.cos((f * Math.PI) / 2), 2);
   };
   const width = (u: number) => {
     const w = 9 + SWELL * Math.pow(busy(u), 2);
