@@ -37,6 +37,15 @@ npm run nested    # the piece        -> out/nested.png, out/nested.svg
 npm run gallery   # reference sheet  -> out/gallery.png, out/gallery.svg
 ```
 
+To make a movie (needs ffmpeg), where a time value drives a setting of the
+piece (currently the turn per dotted ring, 0 to 60 degrees and back):
+
+```sh
+FRAMES=360 FPS=24 SIZE=720 JOBS=8 NAME=turn node examples/animate.ts   # -> out/turn.mp4
+```
+
+Frames render eight at a time; allow about 15 seconds per frame overall.
+
 The piece takes about 100 seconds to render. Options, set in the
 environment:
 

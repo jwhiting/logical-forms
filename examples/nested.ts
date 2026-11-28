@@ -27,7 +27,13 @@ const origin: [number, number] = [0, 0];
 // and LAYERS=n stops after n layers.
 const CLOSEUP = process.env.CLOSEUP?.split(',').map(Number);
 const MAX_LAYERS = Number(process.env.LAYERS ?? 80);
-const TURN = 30; // each dotted ring's dense regions sit this many degrees further round than the last dotted ring
+// Animation: T runs from 0 to 1 over the movie (see examples/animate.ts).
+// OUT names the frame's file and SIZE its width in pixels.
+const T = process.env.T === undefined ? null : Number(process.env.T);
+const OUT = process.env.OUT;
+const SIZE = Number(process.env.SIZE ?? 1200);
+// Still: 30. Animated: sweeps 0 -> 60 -> 0, so the movie loops.
+const TURN = T === null ? 30 : 30 - 30 * Math.cos(2 * Math.PI * T); // each dotted ring's dense regions sit this many degrees further round than the last dotted ring
 const SWELL = Number(process.env.SWELL ?? 18); // extra thickness at the centre of a dense region, on top of 9
 const APEX = Number(process.env.APEX ?? 2); // the dot at the centre of a dense region is this many times the thickness around it
 // The tenth ring (index 9) carries six bumps, 60 degrees apart.
@@ -147,7 +153,11 @@ console.log(`${layers.length} layers derived in ${((Date.now() - t0) / 1000).toF
 
 const background = '#101116';
 mkdirSync(new URL('../out/', import.meta.url), { recursive: true });
-if (CLOSEUP) {
+if (OUT) {
+  const view = { x0: -HALF, y0: -HALF, x1: HALF, y1: HALF };
+  writeFileSync(OUT, renderPNG(layers, { view, width: SIZE, background }));
+  console.log(`wrote ${OUT} at ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+} else if (CLOSEUP) {
   const [cx, cy, half] = CLOSEUP;
   const view = { x0: cx - half, y0: cy - half, x1: cx + half, y1: cy + half };
   writeFileSync(new URL('../out/closeup.png', import.meta.url), renderPNG(layers, { view, width: 1200, background }));
