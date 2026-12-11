@@ -65,9 +65,9 @@ const SLIDERS = [
   ]],
   ['Time', [
     ['t', 'Time', 0, 1, 0.005, 0, 'A moment in the looping animation.'],
-    ['drift', 'Drift', 0, 6, 0.1, 1, 'How far starting points travel.'],
+    ['drift', 'Drift', 0, 6, 0.1, 1, 'Each colony\'s starting point goes once round a small circle of its own as time runs; this scales the circles. It only shows as Time changes.'],
     ['breathe', 'Breathing', 0, 3, 0.05, 1, 'How much thicknesses swell and shrink.'],
-    ['travel', 'Pattern travel', 0, 8, 0.25, 1, 'How far patterns move round their rings.'],
+    ['travel', 'Pattern travel', 0, 8, 1, 1, 'How many repeats patterns move round their rings in one loop. Whole numbers, so the loop closes without a jump.'],
   ]],
   ['Picture', [
     ['size', 'Size', 300, 1600, 50, 900, 'Pixels across.'],
