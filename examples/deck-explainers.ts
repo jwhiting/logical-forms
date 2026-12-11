@@ -95,7 +95,8 @@ save('bump-1', one(stroke(bumped, { width: 7 })), 190);
   let form: Form = stroke(bumped, { width: 7 });
   layers.push({ form, color: ink });
   for (let k = 1; k < 7; k++) {
-    form = stroke(largest(outline(form, { expand: 9, cell: 0.5 })), { width: 5 });
+    // Creases are healed, a little more with each ring, as in the pieces.
+    form = stroke(largest(outline(form, { expand: 9, cell: 0.5, heal: 6 + 5 * k })), { width: 5 });
     layers.push({ form, color: k % 2 ? red : ink });
   }
   save('bump-2', layers, 190);
