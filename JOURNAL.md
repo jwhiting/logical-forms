@@ -124,8 +124,9 @@ Known rough edges:
   thickness tapers quickly.
 - A round cap can be slightly fatter than the band beside it where thickness
   is changing.
-- Rendering with healing is slow (about 100 seconds), and a dish of colonies
-  takes two to five minutes. Each ring re-sweeps the whole colony when only
-  a band at its edge changes; fixing that is the obvious speed-up.
+- Speed (2026-12-11): tracing and drawing now skip areas far from any edge.
+  A dish of colonies grown together takes about 40 seconds at 1100 pixels
+  and 13 seconds at 550 (it was 155). Forms whose thickness jumps abruptly
+  are flagged and sampled in full.
 - Colony borders are stepped, because ground is claimed a whole ring at a
   time.
