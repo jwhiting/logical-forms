@@ -27,10 +27,49 @@ import { make, reachOf, largest, settings, origin } from './kit.ts';
 import { R, random, SCHEMES, DISHES, nextSpec } from './colonies.ts';
 
 type Mode = 'straight' | 'arrival' | 'together';
-const GAP = 6; // bare dish kept between two colonies' grounds
-const INSET = 5; // rings stop this far inside their colony's ground where it is hemmed in
-const MAX_TICKS = 60;
 const TURN = 2 * Math.PI;
+
+/** Everything about a dish that can be turned up or down. The defaults are the dishes as recorded in the iterations. */
+export const TUNE = {
+  /** Replaces the dish's own seed: a different arrangement and different choices. */
+  seed: null as number | null,
+  /** Replaces the dish's own number of colonies. */
+  colonies: null as number | null,
+  gap: 6, // bare dish kept between two colonies' grounds
+  inset: 5, // rings stop this far inside their colony's ground where it is hemmed in
+  step: 12, // how far each new ring's path lies beyond the ring before
+  heal: 1, // multiplies how strongly creases are healed; 0 leaves them
+  thickness: 1, // multiplies the size of every style: widths, bumps, beads, bars
+  ticks: 60, // the most rings any colony may lay
+  minGain: 250, // a colony stops once a ring gains it less ground than this
+  shortLived: 0.35, // the chance that a colony (after the first two) stops after a few rings
+  seedSize: 1, // multiplies the size each colony starts at
+  drift: 1, // animation: multiplies how far starting points travel
+  breathe: 1, // animation: multiplies how much thicknesses swell and shrink
+  travel: 1, // animation: multiplies how far patterns travel round their rings
+  /** Which styles colonies may use. */
+  styles: { flower: true, keystone: true, necklace: true, sunburst: true, pinwheel: true, line: true } as Record<Spec['kind'], boolean>,
+};
+export type Tune = typeof TUNE;
+
+/** A style with all its sizes multiplied by k. */
+function sized(spec: Spec, k: number): Spec {
+  if (k === 1) return spec;
+  switch (spec.kind) {
+    case 'line':
+      return { ...spec, width: (spec.width ?? 4) * k };
+    case 'flower':
+      return { ...spec, radius: spec.radius * k, width: (spec.width ?? 8) * k };
+    case 'keystone':
+      return { ...spec, base: (spec.base ?? 6) * k, amp: spec.amp * k };
+    case 'necklace':
+      return { ...spec, min: spec.min * k, max: spec.max * k };
+    case 'sunburst':
+      return { ...spec, base: spec.base * k, amp: spec.amp * k };
+    case 'pinwheel':
+      return { ...spec, width: (spec.width ?? 9) * k, spacing: (spec.spacing ?? 7) * k };
+  }
+}
 
 export interface DishOpts {
   pick: string;
@@ -46,6 +85,8 @@ export interface DishOpts {
    * it is the same in every frame.
    */
   t: number | null;
+  /** Settings to change from their defaults (see TUNE). */
+  tune?: Partial<Tune>;
   log?: (line: string) => void;
 }
 
@@ -80,7 +121,20 @@ interface Colony {
 export function growDish(o: DishOpts): { layers: Layer[]; view: Bounds; background: string } {
   const { pick: PICK, mode: MODE, size: SIZE, t: T } = o;
   settings.cell = o.cell ?? (1.2 * 1100) / SIZE;
-  const d = DISHES[PICK];
+  const tune: Tune = { ...TUNE, ...o.tune, styles: { ...TUNE.styles, ...o.tune?.styles } };
+  const { gap: GAP, inset: INSET, step: STEP, ticks: MAX_TICKS } = tune;
+  const d = { ...DISHES[PICK], seed: tune.seed ?? DISHES[PICK].seed, colonies: tune.colonies ?? DISHES[PICK].colonies };
+  // The next style for a colony: one of those allowed, at the chosen size.
+  const permitted = (Object.keys(tune.styles) as Spec['kind'][]).filter((k) => tune.styles[k]);
+  const choose = (source: ReturnType<typeof random>, rho: number, previous: Spec['kind'] | null): Spec => {
+    if (permitted.length === 6 && tune.thickness === 1) return nextSpec(source, rho, previous);
+    // With one style allowed it must be allowed to follow itself.
+    for (let tries = 0; tries < 60; tries++) {
+      const spec = nextSpec(source, rho, permitted.length > 1 ? previous : null);
+      if (tune.styles[spec.kind]) return sized(spec, tune.thickness);
+    }
+    return sized({ kind: 'line', width: 4 }, tune.thickness);
+  };
   const rng = random(d.seed);
   const apart = (1.15 * R) / Math.sqrt(d.colonies);
   const starts: { x: number; y: number; head: number }[] = [];
@@ -99,7 +153,7 @@ export function growDish(o: DishOpts): { layers: Layer[]; view: Bounds; backgrou
     starts.forEach((s, i) => {
       const m = random(d.seed * 7919 + i);
       const at = m.between(0, TURN);
-      const size = m.between(25, 45);
+      const size = m.between(25, 45) * tune.drift;
       const way = m.next() < 0.5 ? -1 : 1;
       s.x += size * (Math.cos(TURN * T * way + at) - Math.cos(at));
       s.y += size * (Math.sin(TURN * T * way + at) - Math.sin(at));
@@ -107,7 +161,7 @@ export function growDish(o: DishOpts): { layers: Layer[]; view: Bounds; backgrou
   }
 
   /** How much one layer adds to a colony's radius, roughly; used to plan styles ahead. */
-  const advance = (spec: Spec) => (spec.kind === 'pinwheel' ? spec.rings * ((spec.width ?? 9) + (spec.spacing ?? 7)) : reachOf(spec)) + 12;
+  const advance = (spec: Spec) => (spec.kind === 'pinwheel' ? spec.rings * ((spec.width ?? 9) + (spec.spacing ?? 7)) : reachOf(spec)) + STEP;
 
   /** A layer's settings at time T: patterns travel round the ring, thicknesses breathe. */
   function atTime(spec: Spec, colony: number, layer: number): Spec {
@@ -115,9 +169,9 @@ export function growDish(o: DishOpts): { layers: Layer[]; view: Bounds; backgrou
     const m = random(d.seed * 104729 + colony * 1009 + layer * 31);
     const way = m.next() < 0.5 ? -1 : 1;
     const at = m.between(0, TURN);
-    const breathe = (depth: number) => 1 + depth * Math.sin(TURN * T + at);
+    const breathe = (depth: number) => Math.max(0.05, 1 + depth * tune.breathe * Math.sin(TURN * T + at));
     // Travel by one repeat of the pattern over the loop, so the end matches the start.
-    const travel = (repeats: number) => (way * 360 * T) / Math.max(1, repeats);
+    const travel = (repeats: number) => (tune.travel * way * 360 * T) / Math.max(1, repeats);
     switch (spec.kind) {
       case 'line':
         return spec;
@@ -139,14 +193,14 @@ export function growDish(o: DishOpts): { layers: Layer[]; view: Bounds; backgrou
     const own = random(d.seed * 1000 + i);
     const scheme = SCHEMES[d.schemes[i % d.schemes.length]];
     const inks = own.shuffle(scheme.inks);
-    const rho = own.between(13, 26);
-    const lifespan = i >= 2 && own.next() < 0.35 ? own.int(3, 6) : MAX_TICKS;
-    const script = [nextSpec(own, rho, null)];
+    const rho = own.between(13, 26) * tune.seedSize;
+    const lifespan = i >= 2 && own.next() < tune.shortLived ? own.int(3, 6) : MAX_TICKS;
+    const script = [choose(own, rho, null)];
     if (T !== null) {
       // Plan every layer now, from a nominal size, so the plan cannot depend on the frame.
       for (let k = 1, size = rho; k <= MAX_TICKS; k++) {
         size += advance(script[k - 1]);
-        script.push(nextSpec(own, size, script[k - 1].kind));
+        script.push(choose(own, size, script[k - 1].kind));
       }
     }
     return {
@@ -195,14 +249,27 @@ export function growDish(o: DishOpts): { layers: Layer[]; view: Bounds; backgrou
       const c = colonies[i];
       if (!c.growing) continue;
       const planned = c.script[c.done];
-      const spec = atTime(planned, i, c.done);
-      const { drawn, next } = make(spec, c.path);
+      let spec = atTime(planned, i, c.done);
+      let made: ReturnType<typeof make>;
+      try {
+        made = make(spec, c.path);
+      } catch {
+        // The style does not fit this path at these settings (bumps overlapping, gaps leaving no room): lay a plain line instead.
+        spec = { kind: 'line', width: 4 * tune.thickness };
+        made = make(spec, c.path);
+      }
+      const { drawn, next } = made;
       const rho = Math.sqrt(c.area / Math.PI);
-      if (c.script.length <= c.done + 1) c.script.push(nextSpec(c.rng, rho + reachOf(planned) + 12, planned.kind));
+      if (c.script.length <= c.done + 1) c.script.push(choose(c.rng, rho + reachOf(planned) + STEP, planned.kind));
       const following = atTime(c.script[c.done + 1], i, c.done + 1);
-      const heal = Math.max(18, 1.25 * reachOf(following));
+      const heal = tune.heal * Math.max(18, 1.25 * reachOf(following));
       // Where the colony would get to this tick if nothing stood in its way...
-      const free = largest(outline(next, { expand: 12, cell: settings.cell, origin, heal }));
+      const reached = outline(next, { expand: STEP, cell: settings.cell, origin, heal });
+      if (reached.length === 0) {
+        c.growing = false;
+        continue;
+      }
+      const free = largest(reached);
       // ...and what it actually gets: that, less what is barred.
       const bar = barred(i);
       const dishBox = { x0: -R - c.x, y0: -R - c.y, x1: R - c.x, y1: R - c.y };
@@ -269,7 +336,7 @@ export function growDish(o: DishOpts): { layers: Layer[]; view: Bounds; backgrou
       // Alone: carry on from the unhindered shape. Together: from the shape as hemmed in.
       c.path = (MODE === 'together' ? outer : free) as unknown as Curve;
       c.done++;
-      if (tick >= c.lifespan || gained < 250) c.growing = false;
+      if (tick >= c.lifespan || gained < tune.minGain) c.growing = false;
     }
     const live = colonies.filter((c) => c.growing).length;
     o.log?.(`tick ${tick}: ${live} growing, ${((Date.now() - t0) / 1000).toFixed(0)}s`);

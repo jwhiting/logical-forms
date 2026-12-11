@@ -80,7 +80,7 @@ environment:
 | `examples/study-layers.ts` | A compositional study layering four of those styles, told apart by colour |
 | `iterations/` | The record of every iteration (see below) |
 | `deck/index.html` | A slide deck about the project. Open it in a browser; arrow keys move, F is full screen, N shows speaker notes |
-| `src/gpu.ts`, `web/` | The GPU version: grows and draws a dish in a browser (WebGL2). Run `node web/serve.ts` and open `http://localhost:8377/web/?pick=b` (add `&t=0.3` for a moment of the animation, `&frames=360` to play the loop, `&size=550` for half size) |
+| `src/gpu.ts`, `web/` | The GPU version: grows and draws a dish in a browser (WebGL2), with a panel of sliders for its settings. Run `node web/serve.ts` and open `http://localhost:8377/web/` |
 | `JOURNAL.md` | The story of the work in order, one entry per iteration |
 | `CLAUDE.md` | Working procedure for Claude |
 

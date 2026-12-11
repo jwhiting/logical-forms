@@ -1,58 +1,226 @@
 <!doctype html><meta charset="utf-8"><title>Logical forms: a dish on the GPU</title>
-<style>body{margin:0;background:#111216;color:#d9d3c5;font:14px -apple-system,sans-serif}canvas{display:block;max-width:100vmin;max-height:100vmin}#o{padding:8px 12px;white-space:pre-wrap}</style>
+<style>
+  :root { --bg: #111216; --panel: #1b1d24; --line: #2e313b; --ink: #f1ece1; --dim: #a39c8e; --accent: #e09f3e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 13px -apple-system, "Helvetica Neue", sans-serif; display: flex; height: 100vh; overflow: hidden; }
+  #stage { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  canvas { max-width: 100%; max-height: calc(100vh - 34px); }
+  #status { height: 34px; line-height: 34px; color: var(--dim); padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  #status.bad { color: #e5727f; }
+  #panel { width: 330px; flex: none; background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 12px 14px 30px; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--accent); margin: 18px 0 8px; }
+  h2:first-child { margin-top: 2px; }
+  .row { display: grid; grid-template-columns: 112px 1fr 44px; gap: 8px; align-items: center; margin: 5px 0; }
+  .row label { color: var(--ink); }
+  .row output { color: var(--dim); text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  select, button { background: #262933; color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 5px 9px; font: inherit; }
+  button { cursor: pointer; } button:hover { border-color: var(--accent); }
+  .buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .checks { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px 8px; margin: 6px 0; }
+  .hint { color: var(--dim); font-size: 12px; line-height: 1.35; margin: 4px 0 0; }
+</style>
 <script type="importmap">{"imports":{"node:fs":"./node-stub.js","node:zlib":"./node-stub.js"}}</script>
 <script>globalThis.process = { env: {}, argv: [] };</script>
-<canvas id="c"></canvas><div id="o">growing…</div>
+<div id="stage"><canvas id="c"></canvas><div id="status">loading…</div></div>
+<div id="panel"></div>
 <script type="module">
-// One dish, grown and drawn in the browser with the GPU doing the field work.
-//   ?pick=b&mode=together&size=1100&t=0.3   t is the animation time, 0 to 1; leave it out for the still
-//   &post=name   posts the image to out/gpu/name.png and timings to out/gpu/name.json
-//   &frames=360  plays the whole loop, frame after frame (with &post, saving each frame)
+// A dish of colonies, grown and drawn in the browser with the GPU doing the
+// field work, and a panel of sliders for everything that can be turned up or
+// down. Open with no query for the panel. For scripted use:
+//   ?pick=b&size=1100&t=0.3&post=name   one image, posted to out/gpu/name.png with timings in name.json
+//   ?pick=b&frames=360&post=name        the whole loop, each frame posted to out/gpu/name/0001.png and so on
+// Any slider can also be set in the query by its key, as in &gap=30&thickness=2.
 const q = new URLSearchParams(location.search);
-const out = document.getElementById('o');
-const post = q.get('post');
-try {
-  const { useSampler } = await import('../src/index.ts');
-  const { createGpu } = await import('../src/gpu.ts');
-  const { growDish } = await import('../examples/colonies-grown.ts');
-  const canvas = document.getElementById('c');
-  const gpu = createGpu(canvas);
-  useSampler(gpu.samplePacked);
-  const size = Number(q.get('size') ?? 1100);
-  const base = { pick: q.get('pick') ?? 'b', mode: q.get('mode') ?? 'together', size };
-  const frames = Number(q.get('frames') ?? 0);
-  const png = () => new Promise((done) => canvas.toBlob(done, 'image/png'));
-  const one = (t) => {
-    const t0 = performance.now();
-    const dish = growDish({ ...base, t });
-    const t1 = performance.now();
-    gpu.render(dish.layers, { view: dish.view, width: size, background: dish.background });
-    gpu.reset();
-    return { growMs: Math.round(t1 - t0), drawMs: Math.round(performance.now() - t1), layers: dish.layers.length };
-  };
-  if (frames > 0) {
-    // A looping movie: t runs from 0 to 1. With &post=name each frame goes to out/gpu/name/0001.png and so on.
-    const started = performance.now();
-    for (let k = Number(q.get('from') ?? 0); k < frames; k++) {
-      const r = one(k / frames);
-      out.textContent = `frame ${k + 1} of ${frames}: grown in ${r.growMs} ms, drawn in ${r.drawMs} ms`;
-      if (post) await fetch(`/out/gpu/${post}/${String(k + 1).padStart(4, '0')}.png`, { method: 'POST', body: await png() });
-      else await new Promise(requestAnimationFrame);
+const status = document.getElementById('status');
+const panel = document.getElementById('panel');
+const canvas = document.getElementById('c');
+const say = (text, bad = false) => { status.textContent = text; status.classList.toggle('bad', bad); };
+
+const { useSampler } = await import('../src/index.ts');
+const { createGpu } = await import('../src/gpu.ts');
+const { growDish, TUNE } = await import('../examples/colonies-grown.ts');
+const { DISHES } = await import('../examples/colonies.ts');
+const gpu = createGpu(canvas);
+useSampler(gpu.samplePacked);
+
+// Every control: key, label, lowest, highest, step, default. The ends are deliberately extreme.
+const SLIDERS = [
+  ['Dish', [
+    ['seed', 'Arrangement', 0, 200, 1, 0, 'Which random arrangement and choices. 0 is the dish as recorded.'],
+    ['colonies', 'Colonies', 0, 16, 1, 0, 'How many colonies. 0 is the dish as recorded.'],
+    ['seedSize', 'Starting size', 0.3, 4, 0.05, 1],
+    ['shortLived', 'Short-lived', 0, 1, 0.05, 0.35, 'The chance that a colony stops after a few rings.'],
+    ['ticks', 'Rings at most', 1, 60, 1, 60],
+  ]],
+  ['Rings', [
+    ['thickness', 'Thickness', 0.2, 4, 0.05, 1, 'Scales every style: widths, bumps, beads, bars.'],
+    ['step', 'Spacing', 2, 60, 1, 12, 'How far each ring\'s path lies beyond the last.'],
+    ['heal', 'Crease healing', 0, 4, 0.05, 1, '0 leaves creases to form and persist.'],
+  ]],
+  ['Where colonies meet', [
+    ['gap', 'Gap', 0, 80, 1, 6],
+    ['inset', 'Ring inset', -10, 40, 1, 5, 'How far inside its ground a hemmed-in colony\'s rings stop.'],
+    ['minGain', 'Give up below', 0, 4000, 50, 250, 'A colony stops once a ring gains it less ground than this.'],
+  ]],
+  ['Time', [
+    ['t', 'Time', 0, 1, 0.005, 0, 'A moment in the looping animation.'],
+    ['drift', 'Drift', 0, 6, 0.1, 1, 'How far starting points travel.'],
+    ['breathe', 'Breathing', 0, 3, 0.05, 1, 'How much thicknesses swell and shrink.'],
+    ['travel', 'Pattern travel', 0, 8, 0.25, 1, 'How far patterns move round their rings.'],
+  ]],
+  ['Picture', [
+    ['size', 'Size', 300, 1600, 50, 900, 'Pixels across.'],
+    ['detail', 'Tracing grid', 0.9, 6, 0.1, 1.5, 'World units between contour samples. Smaller is finer and slower; larger is coarser and faster.'],
+  ]],
+];
+const STYLES = ['flower', 'keystone', 'necklace', 'sunburst', 'pinwheel', 'line'];
+const state = { pick: q.get('pick') ?? 'b', mode: q.get('mode') ?? 'together', styles: Object.fromEntries(STYLES.map((s) => [s, true])) };
+for (const [, items] of SLIDERS) for (const [key, , , , , def] of items) state[key] = q.has(key) ? Number(q.get(key)) : def;
+const scripted = q.has('post') || q.has('frames');
+if (scripted) { state.size = Number(q.get('size') ?? 1100); state.detail = q.has('detail') ? state.detail : (1.2 * 1100) / state.size; if (!q.has('t')) state.t = -1; }
+
+const optsFor = (t) => ({
+  pick: state.pick, mode: state.mode, size: state.size, cell: state.detail, t,
+  tune: {
+    seed: state.seed > 0 ? state.seed : null, colonies: state.colonies > 0 ? state.colonies : null,
+    gap: state.gap, inset: state.inset, step: state.step, heal: state.heal, thickness: state.thickness, ticks: state.ticks,
+    minGain: state.minGain, shortLived: state.shortLived, seedSize: state.seedSize, drift: state.drift, breathe: state.breathe, travel: state.travel,
+    styles: state.styles,
+  },
+});
+const one = (t) => {
+  const t0 = performance.now();
+  const dish = growDish(optsFor(t));
+  const t1 = performance.now();
+  gpu.render(dish.layers, { view: dish.view, width: state.size, background: dish.background });
+  gpu.reset();
+  return { growMs: Math.round(t1 - t0), drawMs: Math.round(performance.now() - t1), layers: dish.layers.length };
+};
+const png = () => new Promise((done) => canvas.toBlob(done, 'image/png'));
+
+if (scripted) {
+  panel.style.display = 'none';
+  const post = q.get('post');
+  try {
+    const frames = Number(q.get('frames') ?? 0);
+    if (frames > 0) {
+      const started = performance.now();
+      for (let k = Number(q.get('from') ?? 0); k < frames; k++) {
+        const r = one(k / frames);
+        say(`frame ${k + 1} of ${frames}: grown in ${r.growMs} ms, drawn in ${r.drawMs} ms`);
+        if (post) await fetch(`/out/gpu/${post}/${String(k + 1).padStart(4, '0')}.png`, { method: 'POST', body: await png() });
+        else await new Promise(requestAnimationFrame);
+      }
+      const result = { frames, seconds: Math.round((performance.now() - started) / 100) / 10 };
+      say(JSON.stringify(result));
+      if (post) await fetch(`/out/gpu/${post}.json`, { method: 'POST', body: JSON.stringify(result) });
+    } else {
+      const result = { pick: state.pick, size: state.size, t: state.t < 0 ? null : state.t };
+      Object.assign(result, one(result.t), { stats: { ...gpu.stats } });
+      say(JSON.stringify(result));
+      if (post) {
+        await fetch(`/out/gpu/${post}.png`, { method: 'POST', body: await png() });
+        await fetch(`/out/gpu/${post}.json`, { method: 'POST', body: JSON.stringify(result) });
+      }
     }
-    const result = { ...base, frames, seconds: Math.round((performance.now() - started) / 100) / 10 };
-    out.textContent = JSON.stringify(result);
-    if (post) await fetch(`/out/gpu/${post}.json`, { method: 'POST', body: JSON.stringify(result) });
-  } else {
-    const result = { ...base, t: q.has('t') ? Number(q.get('t')) : null };
-    Object.assign(result, one(result.t), { stats: { ...gpu.stats }, T: globalThis.__T });
-    out.textContent = JSON.stringify(result);
-    if (post) {
-      await fetch(`/out/gpu/${post}.png`, { method: 'POST', body: await png() });
-      await fetch(`/out/gpu/${post}.json`, { method: 'POST', body: JSON.stringify(result) });
+  } catch (e) {
+    say('ERROR ' + (e.stack || e), true);
+    if (post) await fetch(`/out/gpu/${post}.json`, { method: 'POST', body: JSON.stringify({ error: String(e.stack || e) }) });
+  }
+} else {
+  // ---- the panel ----
+  const el = (tag, attrs = {}, ...kids) => {
+    const e = document.createElement(tag);
+    for (const k in attrs) if (k === 'text') e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]);
+    e.append(...kids);
+    return e;
+  };
+  let playing = false;
+  let pending = null;
+  const draw = () => {
+    try {
+      const r = one(state.t);
+      say(`grown in ${r.growMs} ms, drawn in ${r.drawMs} ms · ${r.layers} layers · ${state.size} px`);
+    } catch (e) {
+      say(`these settings broke it: ${e.message}`, true);
+      console.error(e);
+    }
+  };
+  // Redraw shortly after the last change, so dragging a slider does not queue a redraw per pixel.
+  const changed = () => {
+    clearTimeout(pending);
+    say('growing…');
+    pending = setTimeout(draw, 60);
+  };
+  const outputs = {};
+  const inputs = {};
+  const show = (key) => { outputs[key].textContent = String(Math.round(state[key] * 1000) / 1000); inputs[key].value = state[key]; };
+
+  const dishes = el('select');
+  for (const k of Object.keys(DISHES)) dishes.append(el('option', { value: k, text: `dish ${k}` }));
+  dishes.value = state.pick;
+  dishes.onchange = () => { state.pick = dishes.value; changed(); };
+  const modes = el('select');
+  for (const m of ['together', 'arrival']) modes.append(el('option', { value: m, text: m === 'together' ? 'grown together' : 'first to arrive' }));
+  modes.value = state.mode;
+  modes.onchange = () => { state.mode = modes.value; changed(); };
+  const reset = el('button', { text: 'Reset' });
+  const dice = el('button', { text: 'New arrangement' });
+  const wild = el('button', { text: 'Surprise me' });
+  const play = el('button', { text: 'Play' });
+  const save = el('button', { text: 'Save image' });
+  panel.append(el('div', { class: 'buttons' }, dishes, modes), el('div', { class: 'buttons' }, dice, wild, reset, play, save));
+
+  for (const [title, items] of SLIDERS) {
+    panel.append(el('h2', { text: title }));
+    for (const [key, label, lo, hi, step, , hint] of items) {
+      const input = el('input', { type: 'range', min: lo, max: hi, step, value: state[key] });
+      const output = el('output');
+      inputs[key] = input; outputs[key] = output;
+      input.oninput = () => { state[key] = Number(input.value); show(key); changed(); };
+      const row = el('div', { class: 'row' }, el('label', { text: label }), input, output);
+      if (hint) row.title = hint;
+      panel.append(row);
+      show(key);
+    }
+    if (title === 'Rings') {
+      const checks = el('div', { class: 'checks' });
+      for (const s of STYLES) {
+        const box = el('input', { type: 'checkbox' });
+        box.checked = true;
+        box.onchange = () => { state.styles[s] = box.checked; changed(); };
+        inputs['style:' + s] = box;
+        checks.append(el('label', {}, box, ' ' + s));
+      }
+      panel.append(checks);
     }
   }
-} catch (e) {
-  out.textContent = 'ERROR ' + (e.stack || e);
-  if (post) await fetch(`/out/gpu/${post}.json`, { method: 'POST', body: JSON.stringify({ error: String(e.stack || e) }) });
+  panel.append(el('p', { class: 'hint', text: 'Hover a slider for what it does. The ends of each slider are extreme on purpose; some combinations make a mess or stop a colony early.' }));
+
+  const defaults = () => { for (const [, items] of SLIDERS) for (const [key, , , , , def] of items) { state[key] = def; show(key); } for (const s of STYLES) { state.styles[s] = true; inputs['style:' + s].checked = true; } };
+  reset.onclick = () => { defaults(); changed(); };
+  dice.onclick = () => { state.seed = 1 + Math.floor(Math.random() * 200); show('seed'); changed(); };
+  wild.onclick = () => {
+    const between = (lo, hi) => lo + Math.random() * (hi - lo);
+    const set = (key, value) => { const [, , lo, hi, step] = SLIDERS.flatMap(([, items]) => items).find((i) => i[0] === key); state[key] = Math.min(hi, Math.max(lo, Math.round(value / step) * step)); show(key); };
+    set('seed', between(1, 200)); set('colonies', between(2, 12)); set('thickness', between(0.4, 2.4)); set('step', between(4, 34));
+    set('heal', between(0, 2.5)); set('gap', between(0, 40)); set('seedSize', between(0.5, 3)); set('shortLived', between(0, 0.7));
+    changed();
+  };
+  save.onclick = async () => { const a = el('a', { href: URL.createObjectURL(await png()), download: `dish-${state.pick}.png` }); a.click(); };
+  play.onclick = () => {
+    playing = !playing;
+    play.textContent = playing ? 'Stop' : 'Play';
+    const tick = () => {
+      if (!playing) return;
+      state.t = (Math.round(state.t * 200) + 1) % 200 / 200;
+      show('t');
+      draw();
+      setTimeout(tick, 0);
+    };
+    tick();
+  };
+  draw();
 }
 </script>

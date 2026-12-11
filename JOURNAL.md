@@ -129,6 +129,16 @@ in composition but not pixel for pixel: contour points are placed by
 straight interpolation and thickness and gaps come from 4096-entry tables.
 The CPU path is unchanged and still pixel-identical to iteration 25.
 
+**Sliders (2026-12-11).** The browser page is now a playground: sliders for
+arrangement, number of colonies, thickness, spacing, crease healing, gap,
+time and more, with deliberately extreme ends, plus style on/off switches.
+The dish's constants became settings (`TUNE` in `examples/colonies-grown.ts`)
+whose defaults reproduce the recorded dishes. A style that cannot fit at
+extreme settings falls back to a plain line. The GPU now also flags which
+grid tiles a contour passes through, so tracing looks only at those: about
+1.5 seconds a dish at 1100 pixels. Fewer, larger GPU passes were tried and
+measured slower, so they were dropped.
+
 ## Where things stand
 
 Three lines of work. The nested-rings piece is at iteration 18, the
