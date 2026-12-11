@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const PORT = Number(process.env.PORT ?? 8377);
 const types: Record<string, string> = {
-  '.html': 'text/html', '.js': 'text/javascript', '.ts': 'text/javascript', '.png': 'image/png', '.mp4': 'video/mp4', '.json': 'application/json',
+  '.html': 'text/html', '.js': 'text/javascript', '.ts': 'text/javascript', '.png': 'image/png', '.mp4': 'video/mp4', '.webm': 'video/webm', '.json': 'application/json',
 };
 
 createServer((req, res) => {
