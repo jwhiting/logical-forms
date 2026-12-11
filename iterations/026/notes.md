@@ -5,7 +5,7 @@ date: 2026-12-11
 parents: [25]
 borrows: [18]
 piece: examples/colonies-grown.ts (MODE=together PICK=b), driven by examples/animate.ts
-render: dish-b.mp4 (frames.png shows four frames a quarter-loop apart)
+render: dish-b-1100.mp4 at 1100 pixels, dish-b.mp4 at 550 (frames.png shows four frames a quarter-loop apart)
 ---
 
 ## What changed
@@ -51,3 +51,7 @@ evolving over time.
   thicknesses change, since territory depends on who arrives first.
 - Not judged by eye by the author of these notes; the measurements above
   are of frame differences only.
+- A second render at 1100 pixels (dish-b-1100.mp4, 2026-12-11) used the same
+  code and took about 50 minutes. It is not the 550 movie enlarged: the
+  finer tracing grid shifts contours slightly, so details differ. Its loop
+  join and frame-to-frame change measure the same way as the smaller one.
