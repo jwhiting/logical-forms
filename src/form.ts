@@ -24,7 +24,40 @@ export interface Form {
    * rendering then sample every point instead of skipping ahead.
    */
   readonly steep?: boolean;
+  /**
+   * What the form is made of, as data. The field f is the definition; this
+   * describes the same thing to an evaluator that cannot call f, such as the
+   * GPU sampler in gpu.ts. Forms built by hand may leave it out.
+   */
+  readonly node?: FieldNode;
 }
+
+export type FieldNode =
+  | { op: 'fill'; curves: Curve[]; band: number }
+  | {
+      op: 'stroke';
+      curve: Curve;
+      /** Thickness at u. */
+      W: (u: number) => number;
+      /** The thickness when it is constant, else null. */
+      flat: number | null;
+      outward: boolean;
+      inner: number;
+      half: number;
+      band: number;
+      maxD: number;
+      /** Signed distance along the loop (in loop units) to the nearest solid core, given u less the first start; null when uninterrupted. */
+      along: ((t: number) => number) | null;
+      s0: number;
+      /** Round caps as x, y, r triples; null when there are none. */
+      caps: Float64Array | null;
+    }
+  | { op: 'circle'; cx: number; cy: number; r: number }
+  | { op: 'affine'; of: Form; scale: number; bias: number }
+  | { op: 'min' | 'max'; of: Form[] }
+  | { op: 'translate'; of: Form; dx: number; dy: number }
+  /** A drawn form kept inside a body: edge = body + inset; the result is edge where edge > 3, else max(edge, of). */
+  | { op: 'clip'; body: Form; inset: number; of: Form };
 
 export type WidthFn = (u: number) => number;
 
@@ -92,6 +125,7 @@ export function fill(curves: Curve | Curve[], band = Infinity): Form {
   return {
     bounds,
     exact: band === Infinity,
+    node: { op: 'fill', curves: list, band },
     f(x, y) {
       let d = band;
       let inside = false;
@@ -267,12 +301,14 @@ export function stroke(curve: Curve, opts: StrokeOpts): Form {
   const hit: Hit = { d: 0, u: 0 };
   const bounds = growBounds(cb, half);
 
+  const plain = { op: 'stroke' as const, curve, W, flat: wf ? null : w0, outward, inner, half, band, maxD };
   const dashes = opts.dashes;
   if (!dashes) {
     return {
       bounds,
       exact: false,
       steep,
+      node: { ...plain, along: null, s0: 0, caps: null },
       f(x, y) {
         curve.nearest(x, y, hit, maxD);
         if (hit.d === Infinity) return band;
@@ -346,35 +382,44 @@ export function stroke(curve: Curve, opts: StrokeOpts): Form {
   const disc = (o: number, x: number, y: number): number =>
     Math.hypot(x - caps[o], y - caps[o + 1]) - caps[o + 2];
 
+  // Which segment t falls in (t is u less the first start, wrapped).
+  const segmentAt = (t: number): number => {
+    let k = 0;
+    for (let a = 0, b = count - 1; a <= b; ) {
+      const m = (a + b) >> 1;
+      if (S[m] <= t) {
+        k = m;
+        a = m + 1;
+      } else b = m - 1;
+    }
+    return k;
+  };
+  // Signed distance along the loop to the nearest segment's solid core.
+  const alongOf = (t: number, k: number): number => {
+    const tl = t - S[k];
+    const next = k + 1 === count ? 0 : k + 1;
+    const prev = k === 0 ? count - 1 : k - 1;
+    if (tl < lo[k]) return Math.min(lo[k] - tl, tl + P[prev] - hi[prev]);
+    if (tl > hi[k]) return Math.min(tl - hi[k], P[k] - tl + lo[next]);
+    return -Math.min(tl - lo[k], hi[k] - tl);
+  };
+
   return {
     bounds,
     exact: false,
     steep,
     envelope,
+    node: { ...plain, along: (t) => alongOf(t, segmentAt(t)), s0, caps: round ? caps : null },
     f(x, y) {
       curve.nearest(x, y, hit, maxD);
       if (hit.d === Infinity) return band;
       let v = bandField(x, y);
 
       const t = mod(hit.u - s0, 1);
-      let k = 0;
-      for (let a = 0, b = count - 1; a <= b; ) {
-        const m = (a + b) >> 1;
-        if (S[m] <= t) {
-          k = m;
-          a = m + 1;
-        } else b = m - 1;
-      }
-      const tl = t - S[k];
+      const k = segmentAt(t);
       const next = k + 1 === count ? 0 : k + 1;
       const prev = k === 0 ? count - 1 : k - 1;
-
-      // Signed distance along the loop to this segment's solid core.
-      let a: number;
-      if (tl < lo[k]) a = Math.min(lo[k] - tl, tl + P[prev] - hi[prev]);
-      else if (tl > hi[k]) a = Math.min(tl - hi[k], P[k] - tl + lo[next]);
-      else a = -Math.min(tl - lo[k], hi[k] - tl);
-      v = Math.max(v, a * L);
+      v = Math.max(v, alongOf(t, k) * L);
 
       if (round) {
         v = Math.min(v, disc(k * 6, x, y), disc(k * 6 + 3, x, y), disc(next * 6, x, y), disc(prev * 6 + 3, x, y));
@@ -393,6 +438,7 @@ export function offset(form: Form, d: number): Form {
   return {
     bounds: growBounds(form.bounds, Math.max(d, 0)),
     exact: form.exact,
+    node: { op: 'affine', of: form, scale: 1, bias: -d },
     envelope: form.envelope && offset(form.envelope, d),
     f: (x, y) => form.f(x, y) - d,
   };
@@ -403,6 +449,7 @@ export function union(...forms: Form[]): Form {
     bounds: forms.map((f) => f.bounds).reduce(unionBounds),
     exact: false,
     steep: forms.some((f) => f.steep),
+    node: { op: 'min', of: forms },
     envelope: forms.some((f) => f.envelope) ? union(...forms.map((f) => f.envelope ?? f)) : undefined,
     f(x, y) {
       let v = Infinity;
@@ -429,6 +476,7 @@ export function intersect(a: Form, b: Form): Form {
     },
     exact: false,
     steep: a.steep || b.steep,
+    node: { op: 'max', of: [a, b] },
     f: (x, y) => Math.max(a.f(x, y), b.f(x, y)),
   };
 }
@@ -438,6 +486,7 @@ export function subtract(a: Form, b: Form): Form {
     bounds: a.bounds,
     exact: false,
     steep: a.steep || b.steep,
+    node: { op: 'max', of: [a, { bounds: b.bounds, exact: false, f: (x, y) => -b.f(x, y), node: { op: 'affine', of: b, scale: -1, bias: 0 } }] },
     f: (x, y) => Math.max(a.f(x, y), -b.f(x, y)),
   };
 }
@@ -448,6 +497,7 @@ export function translate(form: Form, dx: number, dy: number): Form {
     bounds: { x0: b.x0 + dx, y0: b.y0 + dy, x1: b.x1 + dx, y1: b.y1 + dy },
     exact: form.exact,
     steep: form.steep,
+    node: { op: 'translate', of: form, dx, dy },
     envelope: form.envelope && translate(form.envelope, dx, dy),
     f: (x, y) => form.f(x - dx, y - dy),
   };

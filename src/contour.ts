@@ -25,6 +25,18 @@ export interface ContourOpts {
 const SKIP_MARGIN = Number(process.env.SKIP_MARGIN ?? 3);
 
 /**
+ * Something that can give a form's field at every point of a grid at once,
+ * accurate wherever its magnitude is within `need` (see gpu.ts). When one is
+ * set, contours are traced from its samples: vertices are placed by straight
+ * interpolation between grid points instead of being refined against f.
+ */
+export type GridSampler = (form: Form, grid: { x0: number; y0: number; cell: number; nx: number; ny: number }, need: number) => Float32Array;
+let sampler: GridSampler | null = null;
+export function useSampler(s: GridSampler | null): void {
+  sampler = s;
+}
+
+/**
  * Trace the loops where the form's field crosses `level`. Loops come back
  * largest first, each marked as a solid boundary or a hole.
  */
@@ -48,7 +60,9 @@ export function contours(form: Form, opts: ContourOpts = {}): PolyCurve[] {
   const v = new Float64Array(nx * ny);
   const TILE = 4;
   const reach = form.steep ? Infinity : TILE * cell * Math.SQRT1_2 * SKIP_MARGIN;
-  for (let tj = 0; tj < ny; tj += TILE) {
+  const sampled = sampler && form.node ? sampler(form, { x0, y0, cell, nx, ny }, Math.abs(level) + 2 * cell) : null;
+  if (sampled) for (let k = 0; k < nx * ny; k++) v[k] = sampled[k] - level || 1e-12;
+  for (let tj = 0; !sampled && tj < ny; tj += TILE) {
     for (let ti = 0; ti < nx; ti += TILE) {
       const i1 = Math.min(nx, ti + TILE);
       const j1 = Math.min(ny, tj + TILE);
@@ -103,7 +117,9 @@ export function contours(form: Form, opts: ContourOpts = {}): PolyCurve[] {
         link(e[0], e[1]);
       } else {
         // Saddle: the centre decides which pair of corners is connected.
-        const centre = form.f(x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell) - level < 0;
+        const centre = sampled
+          ? v[k] + v[k + 1] + v[k + nx] + v[k + nx + 1] < 0
+          : form.f(x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell) - level < 0;
         if (centre === a) {
           link(eb, er);
           link(et, el);
@@ -128,7 +144,7 @@ export function contours(form: Form, opts: ContourOpts = {}): PolyCurve[] {
     let ta = 0;
     let tb = 1;
     let t = 0.5;
-    for (let it = 0; it < 4; it++) {
+    for (let it = 0; it < (sampled ? 0 : 4); it++) {
       t = ta + ((tb - ta) * va) / (va - vb);
       const fm = form.f(vert ? ax : ax + t * cell, vert ? ay + t * cell : ay) - level;
       if (fm === 0) break;
@@ -141,6 +157,7 @@ export function contours(form: Form, opts: ContourOpts = {}): PolyCurve[] {
       }
       t = ta + ((tb - ta) * va) / (va - vb);
     }
+    if (sampled) t = va / (va - vb);
     return vert ? [ax, ay + t * cell] : [ax + t * cell, ay];
   };
 

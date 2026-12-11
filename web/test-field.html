@@ -1,0 +1,49 @@
+<!doctype html><meta charset="utf-8"><title>gpu field test</title>
+<script type="importmap">{"imports":{"node:fs":"./node-stub.js","node:zlib":"./node-stub.js"}}</script>
+<script>globalThis.process = { env: {}, argv: [] };</script>
+<canvas id="c" width="16" height="16"></canvas><pre id="o">running</pre>
+<script type="module">
+const out = document.getElementById('o');
+try {
+  const { circle, regularPolygon, fill, stroke, rhythm, frequency, wave, outline, contours, useSampler } = await import('../src/index.ts');
+  const { createGpu } = await import('../src/gpu.ts');
+  const gpu = createGpu(document.getElementById('c'));
+  const base = outline(fill(regularPolygon(5, 120)), { expand: 30, cell: 1 })[0];
+  const beat = rhythm({ cycles: 3, steps: 5, ratio: 0.62, gap: 2 });
+  const busy = frequency(beat);
+  const cases = {
+    fill: fill(base, 40),
+    line: stroke(base, { width: 8 }),
+    wave: stroke(base, { width: wave({ base: 14, amp: 8, cycles: 5 }) }),
+    outward: stroke(base, { width: (u) => 6 + 20 * busy(u), variance: 'outward' }),
+    dashes: stroke(base, { width: 12, dashes: { pattern: beat } }),
+    round: stroke(base, { width: (u) => 8 + 10 * busy(u), variance: 'outward', dashes: { pattern: beat }, cap: 'round' }),
+    circle: stroke(circle(90), { width: 10, dashes: { count: 7, gap: 12 }, cap: 'round' }),
+  };
+  const grid = { x0: -200, y0: -200, cell: 1.2, nx: 334, ny: 334 };
+  const result = {};
+  for (const [name, form] of Object.entries(cases)) {
+    const t0 = performance.now();
+    const got = gpu.sample(form, grid, 1e9);
+    const t1 = performance.now();
+    let worst = 0, sum = 0, n = 0, signs = 0;
+    for (let j = 0; j < grid.ny; j++) for (let i = 0; i < grid.nx; i++) {
+      const want = form.f(grid.x0 + i * grid.cell, grid.y0 + j * grid.cell);
+      const have = got[j * grid.nx + i];
+      if (Math.abs(want) > 25) continue; // far values are clamped differently
+      const e = Math.abs(want - have);
+      worst = Math.max(worst, e); sum += e; n++;
+      if ((want < 0) !== (have < 0) && Math.abs(want) > 0.05) signs++;
+    }
+    const t2 = performance.now();
+    result[name] = { worst: +worst.toFixed(4), mean: +(sum / n).toFixed(5), wrongSign: signs, gpuMs: +(t1 - t0).toFixed(1), cpuMs: +(t2 - t1).toFixed(1) };
+  }
+  // The same contour traced both ways.
+  const cpuLoop = contours(cases.round, { cell: 1.2 });
+  useSampler(gpu.sample);
+  const gpuLoop = contours(cases.round, { cell: 1.2 });
+  result.contour = { cpu: cpuLoop.map((l) => [l.n, +l.area.toFixed(1)]), gpu: gpuLoop.map((l) => [l.n, +l.area.toFixed(1)]) };
+  out.textContent = 'RESULT ' + JSON.stringify(result);
+  await fetch('/out/gpu/test-field.json', { method: 'POST', body: JSON.stringify(result) });
+} catch (e) { out.textContent = 'ERROR ' + (e.stack || e); await fetch('/out/gpu/test-field.json', { method: 'POST', body: JSON.stringify({ error: String(e.stack || e) }) }); }
+</script>
