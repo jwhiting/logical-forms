@@ -4,7 +4,7 @@ title: Colonies grown together, each ring derived from the hemmed-in shape
 date: 2026-12-11
 parents: [24]
 piece: examples/colonies-grown.ts (MODE=together)
-render: a-together.png (three-rules.png shows iterations 23, 24 and 25 side by side on dish a)
+render: a-together.png, b-together.png (three-rules.png shows iterations 23, 24 and 25 side by side on dish a)
 ---
 
 ## What changed
@@ -38,3 +38,7 @@ they grow.
 - Borders are still stepped, for the same reason as in 24.
 - It is also faster than 24 (168 seconds against 267), because blocked
   colonies stop early instead of growing through their neighbours.
+- Dish b (dark, seven colonies, added afterwards) shows the rule better
+  than dish a: the two small colonies are fully wrapped by their larger
+  neighbours, and the neon colony in the middle is hemmed in on every side
+  and stops early while the outer ones run on to the wall.
