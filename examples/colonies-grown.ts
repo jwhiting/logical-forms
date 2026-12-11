@@ -26,12 +26,15 @@ import type { Spec } from './kit.ts';
 import { make, reachOf, largest, settings, origin } from './kit.ts';
 import { R, random, SCHEMES, DISHES, nextSpec } from './colonies.ts';
 
-settings.cell = 1.2;
+
 
 type Mode = 'straight' | 'arrival' | 'together';
 const MODE = (process.env.MODE ?? 'together') as Mode;
 const PICK = process.env.PICK ?? 'a';
 const SIZE = Number(process.env.SIZE ?? 1100);
+// Contours are traced on a grid matched to the image: about half a pixel.
+// A smaller image is traced more coarsely, which is where most of the time goes.
+settings.cell = Number(process.env.CELL ?? (1.2 * 1100) / SIZE);
 const GAP = 6; // bare dish kept between two colonies' grounds
 const INSET = 5; // rings stop this far inside their colony's ground where it is hemmed in
 const MAX_TICKS = 60;
