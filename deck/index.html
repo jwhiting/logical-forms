@@ -410,19 +410,34 @@ relax into smooth waves …</pre>
 </section>
 
 <!-- 27 -->
+<section>
+  <div class="kicker">The friction</div>
+  <h2>What pulled me out of the flow</h2>
+  <table class="versus">
+    <tr><td class="what">Waiting</td><td>A dish took 155 seconds and a movie eleven minutes or more. Long enough to lose the thread.</td></tr>
+    <tr><td class="what">Chasing speed</td><td>Several rounds of asking for it: 155 seconds, then 41, then 1.5 on the GPU. Some attempts made it slower.</td></tr>
+    <tr><td class="what">My laptop</td><td>A render in progress when I needed to close the lid. Timings changed when I unplugged.</td></tr>
+    <tr><td class="what">Bookkeeping</td><td>I had to ask "are we git committed?" and ask for numbered iterations. Claude did not keep track unprompted.</td></tr>
+    <tr><td class="what">Glitches</td><td>Creases, a seam where thickness wrapped round, jitter, movie colours washed out in the browser.</td></tr>
+    <tr><td class="what">Quiet shortcuts</td><td>Straight borders nobody asked for. Explainer pictures showing behaviour the art does not have.</td></tr>
+  </table>
+  <aside>The honest part. None of these were about the idea; all of them were about the machinery under it, which I otherwise got to ignore. Each one meant stopping to manage a tool instead of looking at a picture. The colour problem took two wrong fixes and a side-by-side test page before it was solved. The last row matters most to a technical audience: twice Claude chose something simpler than what I meant and I only caught it by looking closely.</aside>
+</section>
+
+<!-- 28 -->
 <section class="live">
   <iframe data-src="http://localhost:8377/web/" title="The dish playground"></iframe>
   <p class="dim">Live, on this laptop's GPU. If this is blank, run <code>node web/serve.ts</code> in the repo and open the deck at <code>http://localhost:8377/deck/</code>. The left and right arrow keys still move between slides.</p>
   <aside>The same dish, grown fresh in about a second each time a setting changes. Press "Surprise me" a few times, then drag Thickness and Spacing to their ends. Every picture is the same rules with different numbers.</aside>
 </section>
 
-<!-- 28 -->
+<!-- 29 -->
 <section class="full">
   <img src="../iterations/027/sheet-1-3000.png" alt="A black sheet of 160 packed circles, each a dish of colonies">
   <aside>Iteration 27. One sheet, 160 circles packed at random, each a dish grown with its own "Surprise me" settings. The whole sheet grows in about 12 seconds. Same rules as everything before, with different numbers in each circle.</aside>
 </section>
 
-<!-- 29 -->
+<!-- 30 -->
 <section class="full end">
   <img src="../iterations/027/sheet-1-3000.png" alt="">
   <h1>The end</h1>
