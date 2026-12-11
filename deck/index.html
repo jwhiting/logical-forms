@@ -151,18 +151,18 @@
   <div class="kicker">Why these are "logical" shapes</div>
   <div class="row">
     <div class="text">
-      <h2>A shape is a question, not a drawing</h2>
-      <p>Nothing is stored as pixels or polygons. A shape is a small function that answers one question for any point: <em>how far am I from your edge, and am I inside or outside?</em></p>
+      <h2>Each pixel is computed from geometric functions</h2>
+      <p>Nothing is painted onto a canvas. Each shape is a function: give it a point and it returns how far that point is from the shape's edge, negative if inside.</p>
+      <p>The image is those functions evaluated once per pixel. It is close to ray tracing: the picture is computed from a description of the scene.</p>
       <ul>
-        <li><b>Pushing an outline out by 11</b> is collecting every point that answers "11 outside". Each band here is one more step.</li>
-        <li><b>Combining two shapes</b> is asking both and keeping the nearer answer.</li>
-        <li><b>Drawing</b> is asking once per pixel, at whatever size you like.</li>
+        <li><b>Pushing an outline out by 11</b> is every point where the function returns 11. Each band here is one more step.</li>
+        <li><b>Combining two shapes</b> is taking the smaller of two results.</li>
+        <li><b>Size</b> is only how many pixels you evaluate.</li>
       </ul>
-      <p class="dim" style="margin-top:2vh">So a rule changes the description, and the picture follows. That is why five rules were enough.</p>
     </div>
     <div class="pic"><img src="assets/field.png" alt="Bands of equal distance round a shape"></div>
   </div>
-  <aside>The one piece of machinery worth knowing. The bands in this picture are rule 4 at work: the shape's outline pushed out step by step, read straight off the shape's answers. Everything from here on is my instructions layered on these rules.</aside>
+  <aside>The one piece of machinery worth knowing. Like ray tracing, each pixel is worked out independently from the geometry; unlike ray tracing there are no rays, only a distance function in two dimensions. The bands are rule 4 at work. Everything from here on is my instructions layered on these rules.</aside>
 </section>
 
 <!-- 9 -->
