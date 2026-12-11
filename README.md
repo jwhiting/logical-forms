@@ -35,6 +35,7 @@ Needs Node 24 or later. There are no dependencies to install.
 ```sh
 npm run nested    # the piece        -> out/nested.png, out/nested.svg
 npm run gallery   # reference sheet  -> out/gallery.png, out/gallery.svg
+npm run explorations   # twelve varied studies -> out/explorations.png, .svg
 ```
 
 To make a movie (needs ffmpeg), where a time value drives a setting of the
@@ -67,6 +68,7 @@ environment:
 | `src/render.ts` | PNG and SVG export |
 | `examples/nested.ts` | **The piece**: the current iteration of the artwork |
 | `examples/gallery.ts` | A reference sheet of the basic shapes |
+| `examples/explorations.ts` | A second sheet: twelve varied studies of what the mechanics can do |
 | `iterations/` | The record of every iteration (see below) |
 | `JOURNAL.md` | The story of the work in order, one entry per iteration |
 | `CLAUDE.md` | Working procedure for Claude |

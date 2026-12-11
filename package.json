@@ -6,6 +6,7 @@
   "description": "Logical shapes: curves, forms derived from them, and contours derived from forms.",
   "scripts": {
     "gallery": "node examples/gallery.ts",
-    "nested": "node examples/nested.ts"
+    "nested": "node examples/nested.ts",
+    "explorations": "node examples/explorations.ts"
   }
 }
