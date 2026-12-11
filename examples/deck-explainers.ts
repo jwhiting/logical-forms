@@ -43,8 +43,11 @@ const roundedTri = outline(fill(regularPolygon(3, 70)), { expand: 28, cell: 0.5 
 const hollowTri = stroke(roundedTri, { width: 18 });
 save('outline-0', one(hollowTri));
 save('outline-1', [...one(hollowTri), ...one(around(hollowTri), red)]);
-const halfRound = stroke(ring, { width: 30, dashes: { count: 1, gap: 180 }, cap: 'round' });
-save('outline-gap', [...one(halfRound), ...one(around(halfRound), red)]);
+// A gapped ring, twice: once where the gaps shape the outline, once where they are only drawn
+// and the outline follows the ring as if it were whole. The pieces use the second.
+const gapped = (affectsContour: boolean) => stroke(ring, { width: 30, dashes: { count: 3, gap: 50, affectsContour }, cap: 'round' });
+save('outline-gap', [...one(gapped(true)), ...one(around(gapped(true)), red)]);
+save('outline-whole', [...one(gapped(false)), ...one(around(gapped(false)), red)]);
 
 // 5. Repeat: each ring follows the outline of the one inside it, with its own rule
 const palette = ['#1d1f27', '#d1495b', '#e09f3e', '#2a6f97', '#6a4c93', '#3a7d44'];
