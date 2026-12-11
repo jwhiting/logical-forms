@@ -501,7 +501,6 @@ relax into smooth waves …</pre>
     window.focus();
     show(at + (e.data.by > 0 ? 1 : -1));
   });
-  addEventListener('click', (e) => { if (e.target.closest('#notes')) return; show(at + (e.clientX < innerWidth * 0.3 ? -1 : 1)); });
   show(at);
 </script>
 </body>
