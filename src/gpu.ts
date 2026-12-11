@@ -69,12 +69,12 @@ uniform float uE; flat in float vId; flat in vec4 vSeg; out float o;
 void main() { float d = segd(wp(), vSeg.xy, vSeg.zw); gl_FragDepth = clamp(d / (3.0 * uE), 0.0, 0.999); o = vId; }`;
 
 const FLOOD_FS = `${HEAD}
-uniform sampler2D uId; uniform sampler2D uSeg; uniform int uStep; uniform ivec2 uN; out float o;
+uniform sampler2D uId; uniform sampler2D uSeg; uniform int uStep; uniform ivec4 uBox; out float o;
 void main() {
   ivec2 c = ivec2(gl_FragCoord.xy); vec2 p = wp(); float best = -1.0; float bd = 1e30;
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
     ivec2 q = c + ivec2(i, j) * uStep;
-    if (q.x < 0 || q.y < 0 || q.x >= uN.x || q.y >= uN.y) continue;
+    if (q.x < uBox.x || q.y < uBox.y || q.x >= uBox.z || q.y >= uBox.w) continue;
     float id = texelFetch(uId, q, 0).r;
     if (id < 0.0) continue;
     vec4 s = datum(uSeg, int(id));
@@ -187,6 +187,23 @@ void main() {
   o = edge > 3.0 ? edge : max(edge, texelFetch(uOf, c, 0).r);
 }`;
 
+// For reading back: two neighbouring samples per pixel, each as a signed 16-bit
+// number of 1/4096ths of a cell above the level being traced. A quarter of the
+// bytes of reading floats, and a format every driver reads back quickly.
+const PACK_FS = `${HEAD}
+uniform sampler2D uField; uniform float uLevel; out vec4 o;
+vec2 enc(float f) {
+  float q = clamp(floor((f - uLevel) / uCell * 4096.0 + 0.5), -32767.0, 32767.0);
+  if (f - uLevel < 0.0) q = min(q, -1.0);
+  if (q < 0.0) q += 65536.0;
+  float hi = floor(q / 256.0);
+  return vec2(q - hi * 256.0, hi) / 255.0;
+}
+void main() {
+  ivec2 c = ivec2(gl_FragCoord.xy);
+  o = vec4(enc(texelFetch(uField, ivec2(2 * c.x, c.y), 0).r), enc(texelFetch(uField, ivec2(2 * c.x + 1, c.y), 0).r));
+}`;
+
 const PAINT_FS = `${HEAD}
 uniform sampler2D uField; uniform vec4 uColor; out vec4 o;
 void main() {
@@ -202,6 +219,8 @@ interface Data {
 export interface Gpu {
   /** The form's field at every point of a grid, accurate wherever its magnitude is within `need`. */
   sample(form: Form, grid: Grid, need: number): Float32Array;
+  /** The same less `level`, as 16-bit numbers in units of 1/4096 of a cell, for contour tracing. The grid must have an even number of columns. */
+  samplePacked(form: Form, grid: Grid, need: number, level: number): Int16Array;
   /** Draw layers onto the canvas, as renderPNG does. */
   render(layers: { form: Form; color: string; opacity?: number }[], opts: { view: { x0: number; y0: number; x1: number; y1: number }; width: number; background?: string }): void;
   /** Free everything cached for the forms seen so far. Call between frames. */
@@ -244,6 +263,7 @@ export function createGpu(canvas: HTMLCanvasElement | OffscreenCanvas): Gpu {
     combine: program(FULL_VS, COMBINE_FS),
     clip: program(FULL_VS, CLIP_FS),
     paint: program(FULL_VS, PAINT_FS),
+    pack: program(FULL_VS, PACK_FS),
   };
 
   const texture = (w: number, h: number, internal: number, format: number, data: Float32Array | null) => {
@@ -270,13 +290,42 @@ export function createGpu(canvas: HTMLCanvasElement | OffscreenCanvas): Gpu {
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
   gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
 
+  const packed = gl.createTexture()!;
+  gl.activeTexture(gl.TEXTURE15);
+  gl.bindTexture(gl.TEXTURE_2D, packed);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, ATLAS, ATLAS, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+
   let g: Grid = { x0: 0, y0: 0, cell: 1, nx: 1, ny: 1 };
+  /** The part of the grid passes draw to: i0, j0, i1, j1. Narrowed to a form's surroundings while it is evaluated. */
+  let box: [number, number, number, number] = [0, 0, 1, 1];
+  const whole = () => (box = [0, 0, g.nx, g.ny]);
+  /** Narrow the box to world bounds grown by `grow`. False if nothing of the grid is left. */
+  const narrow = (b: { x0: number; y0: number; x1: number; y1: number }, grow: number): boolean => {
+    const i0 = Math.max(0, Math.floor((b.x0 - grow - g.x0) / g.cell));
+    const j0 = Math.max(0, Math.floor((b.y0 - grow - g.y0) / g.cell));
+    const i1 = Math.min(g.nx, Math.ceil((b.x1 + grow - g.x0) / g.cell) + 1);
+    const j1 = Math.min(g.ny, Math.ceil((b.y1 + grow - g.y0) / g.cell) + 1);
+    box = [i0, j0, i1, j1];
+    return i1 > i0 && j1 > j0;
+  };
+  /** A working texture holding one value over the whole grid. */
+  const constant = (value: number): WebGLTexture => {
+    const t = take();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    gl.scissor(0, 0, g.nx, g.ny);
+    gl.clearColor(value, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    return t;
+  };
   /** Start a pass: where it draws, and the uniforms every pass shares. */
   const pass = (prog: Prog, target: WebGLTexture | null) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, target ? fbo : null);
     if (target) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target, 0);
     gl.viewport(0, 0, g.nx, g.ny);
-    gl.scissor(0, 0, g.nx, g.ny);
+    gl.scissor(box[0], box[1], box[2] - box[0], box[3] - box[1]);
     gl.useProgram(prog.p);
     gl.uniform2f(prog.u('uOrigin'), g.x0, g.y0);
     gl.uniform1f(prog.u('uCell'), g.cell);
@@ -390,7 +439,7 @@ export function createGpu(canvas: HTMLCanvasElement | OffscreenCanvas): Gpu {
     gl.disable(gl.DEPTH_TEST);
 
     // Steps s, s/2, ... 1 carry an id up to 2s - 1 cells; then one more step of 1 tidies up.
-    const cells = Math.min(Math.max(g.nx, g.ny), Math.ceil(reach / g.cell) + 1);
+    const cells = Math.min(Math.max(box[2] - box[0], box[3] - box[1]), Math.ceil(reach / g.cell) + 1);
     let step = 1;
     while (2 * step - 1 < cells) step *= 2;
     const steps: number[] = [];
@@ -402,7 +451,7 @@ export function createGpu(canvas: HTMLCanvasElement | OffscreenCanvas): Gpu {
       bind(P.flood, 'uId', 0, a);
       bind(P.flood, 'uSeg', 1, segs.tex);
       gl.uniform1i(P.flood.u('uStep'), s);
-      gl.uniform2i(P.flood.u('uN'), g.nx, g.ny);
+      gl.uniform4i(P.flood.u('uBox'), box[0], box[1], box[2], box[3]);
       full();
       [a, b] = [b, a];
     }
@@ -488,12 +537,14 @@ export function createGpu(canvas: HTMLCanvasElement | OffscreenCanvas): Gpu {
         return t;
       }
       case 'fill': {
-        const segs = segsOf(node.curves);
         const reach = Math.min(node.band, need + 2 * g.cell);
+        // Beyond the loops' surroundings the field is just "outside, and far".
+        const t = constant(reach);
+        if (!narrow(form.bounds, reach + g.cell)) return whole(), t;
+        const segs = segsOf(node.curves);
         const ids = nearestIds(segs, reach);
         const first = pointsOf(node.curves[0]);
         const par = parity(segs, [first[0], first[1]]);
-        const t = take();
         pass(P.fill, t);
         bind(P.fill, 'uId', 0, ids);
         bind(P.fill, 'uSeg', 1, segs.tex);
@@ -502,13 +553,17 @@ export function createGpu(canvas: HTMLCanvasElement | OffscreenCanvas): Gpu {
         full();
         give(ids);
         give(par);
+        whole();
         return t;
       }
       case 'stroke': {
-        const segs = segsOf([node.curve]);
-        const pts = ptsOf(node.curve);
         const limited = node.half + need + 2 * g.cell < node.maxD;
         const reach = limited ? node.half + need + 2 * g.cell : node.maxD;
+        const far = limited ? need + 2 * g.cell : node.band;
+        const t = constant(far);
+        if (!narrow(node.curve.bounds, reach + g.cell)) return whole(), t;
+        const segs = segsOf([node.curve]);
+        const pts = ptsOf(node.curve);
         const ids = nearestIds(segs, reach);
         const first = pointsOf(node.curve);
         const par = node.outward ? parity(segs, [first[0], first[1]]) : null;
@@ -531,7 +586,6 @@ export function createGpu(canvas: HTMLCanvasElement | OffscreenCanvas): Gpu {
           gl.disable(gl.BLEND);
           gl.blendEquation(gl.FUNC_ADD);
         }
-        const t = take();
         const S = P.stroke;
         pass(S, t);
         bind(S, 'uId', 0, ids);
@@ -543,7 +597,7 @@ export function createGpu(canvas: HTMLCanvasElement | OffscreenCanvas): Gpu {
         gl.uniform1i(S.u('uCount'), pts.count);
         gl.uniform1f(S.u('uL'), pts.length);
         gl.uniform1f(S.u('uInner'), node.inner);
-        gl.uniform1f(S.u('uFar'), limited ? need + 2 * g.cell : node.band);
+        gl.uniform1f(S.u('uFar'), far);
         gl.uniform1f(S.u('uMaxD'), reach);
         gl.uniform1f(S.u('uFlat'), node.flat ?? -1);
         gl.uniform1f(S.u('uS0'), node.s0);
@@ -554,6 +608,7 @@ export function createGpu(canvas: HTMLCanvasElement | OffscreenCanvas): Gpu {
         give(ids);
         if (par) give(par);
         if (caps) give(caps);
+        whole();
         return t;
       }
     }
@@ -569,13 +624,37 @@ export function createGpu(canvas: HTMLCanvasElement | OffscreenCanvas): Gpu {
     sample(form, grid, need) {
       if (grid.nx > ATLAS || grid.ny > ATLAS) throw new Error(`gpu: a ${grid.nx} x ${grid.ny} grid is larger than ${ATLAS}`);
       g = grid;
+      whole();
       const t = evaluate(form, need);
       g = grid;
+      whole();
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
       const out = new Float32Array(grid.nx * grid.ny);
       const t0 = performance.now();
       gl.readPixels(0, 0, grid.nx, grid.ny, gl.RED, gl.FLOAT, out);
+      stats.readMs += performance.now() - t0;
+      stats.samples++;
+      give(t);
+      return out;
+    },
+    samplePacked(form, grid, need, level) {
+      if (grid.nx > ATLAS || grid.ny > ATLAS) throw new Error(`gpu: a ${grid.nx} x ${grid.ny} grid is larger than ${ATLAS}`);
+      if (grid.nx & 1) throw new Error('gpu: a packed grid needs an even number of columns');
+      g = grid;
+      whole();
+      const t = evaluate(form, need);
+      g = grid;
+      box = [0, 0, grid.nx / 2, grid.ny];
+      pass(P.pack, packed);
+      bind(P.pack, 'uField', 0, t);
+      gl.uniform1f(P.pack.u('uLevel'), level);
+      full();
+      const out = new Int16Array(grid.nx * grid.ny);
+      const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+      if (status !== gl.FRAMEBUFFER_COMPLETE) throw new Error(`gpu: framebuffer incomplete (${status})`);
+      const t0 = performance.now();
+      gl.readPixels(0, 0, grid.nx / 2, grid.ny, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(out.buffer));
       stats.readMs += performance.now() - t0;
       stats.samples++;
       give(t);
@@ -597,8 +676,16 @@ export function createGpu(canvas: HTMLCanvasElement | OffscreenCanvas): Gpu {
       gl.clear(gl.COLOR_BUFFER_BIT);
       for (const layer of layers) {
         g = grid;
+        whole();
         const t = evaluate(layer.form, px);
         g = grid;
+        whole();
+        // Nothing of a layer shows beyond its bounds.
+        if (Number.isFinite(layer.form.bounds.x0) && !narrow(layer.form.bounds, 2 * px)) {
+          whole();
+          give(t);
+          continue;
+        }
         pass(P.paint, null);
         bind(P.paint, 'uField', 0, t);
         const c = rgb(layer.color);

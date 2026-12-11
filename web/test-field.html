@@ -40,7 +40,7 @@ try {
   }
   // The same contour traced both ways.
   const cpuLoop = contours(cases.round, { cell: 1.2 });
-  useSampler(gpu.sample);
+  useSampler(gpu.samplePacked);
   const gpuLoop = contours(cases.round, { cell: 1.2 });
   result.contour = { cpu: cpuLoop.map((l) => [l.n, +l.area.toFixed(1)]), gpu: gpuLoop.map((l) => [l.n, +l.area.toFixed(1)]) };
   out.textContent = 'RESULT ' + JSON.stringify(result);

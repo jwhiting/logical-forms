@@ -92,13 +92,14 @@ export class PolyCurve implements Curve {
   hole = false;
 
   private cum: Float64Array;
-  private cs: number;
-  private nx: number;
-  private ny: number;
-  private cellStart: Int32Array;
-  private cellSegs: Int32Array;
-  private rowStart: Int32Array;
-  private rowSegs: Int32Array;
+  private indexed = false;
+  private cs = 1;
+  private nx = 1;
+  private ny = 1;
+  private cellStart = new Int32Array(0);
+  private cellSegs = new Int32Array(0);
+  private rowStart = new Int32Array(0);
+  private rowSegs = new Int32Array(0);
   private bt = 0;
 
   constructor(points: ArrayLike<number>, opts: PolyOpts = {}) {
@@ -175,6 +176,15 @@ export class PolyCurve implements Curve {
     this.cum = cum;
     this.length = cum[n];
 
+  }
+
+  /**
+   * The lookup grid behind nearest() and inside(): which segments pass
+   * through each cell and each row. Built the first time either is asked.
+   */
+  private index(): void {
+    const { pts, n } = this;
+    const { x0, y0, x1, y1 } = this.bounds;
     // Uniform grid over the bounds.
     const w = x1 - x0;
     const h = y1 - y0;
@@ -223,6 +233,7 @@ export class PolyCurve implements Curve {
     this.cellSegs = cellSegs;
     this.rowStart = rowCount;
     this.rowSegs = rowSegs;
+    this.indexed = true;
   }
 
   point(u: number): [number, number] {
@@ -262,6 +273,7 @@ export class PolyCurve implements Curve {
   }
 
   nearest(x: number, y: number, hit: Hit, maxDist = Infinity): void {
+    if (!this.indexed) this.index();
     const b = this.bounds;
     const { cs, nx, ny, cellStart, cellSegs } = this;
     // q is p clamped into the grid; every grid point is at least as far from p as from q.
@@ -358,6 +370,7 @@ export class PolyCurve implements Curve {
   inside(x: number, y: number): boolean {
     const b = this.bounds;
     if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) return false;
+    if (!this.indexed) this.index();
     const { pts, n, rowStart, rowSegs } = this;
     let row = Math.floor((y - b.y0) / this.cs);
     if (row >= this.ny) row = this.ny - 1;

@@ -1,0 +1,58 @@
+<!doctype html><meta charset="utf-8"><title>Logical forms: a dish on the GPU</title>
+<style>body{margin:0;background:#111216;color:#d9d3c5;font:14px -apple-system,sans-serif}canvas{display:block;max-width:100vmin;max-height:100vmin}#o{padding:8px 12px;white-space:pre-wrap}</style>
+<script type="importmap">{"imports":{"node:fs":"./node-stub.js","node:zlib":"./node-stub.js"}}</script>
+<script>globalThis.process = { env: {}, argv: [] };</script>
+<canvas id="c"></canvas><div id="o">growing…</div>
+<script type="module">
+// One dish, grown and drawn in the browser with the GPU doing the field work.
+//   ?pick=b&mode=together&size=1100&t=0.3   t is the animation time, 0 to 1; leave it out for the still
+//   &post=name   posts the image to out/gpu/name.png and timings to out/gpu/name.json
+//   &frames=360  plays the whole loop, frame after frame (with &post, saving each frame)
+const q = new URLSearchParams(location.search);
+const out = document.getElementById('o');
+const post = q.get('post');
+try {
+  const { useSampler } = await import('../src/index.ts');
+  const { createGpu } = await import('../src/gpu.ts');
+  const { growDish } = await import('../examples/colonies-grown.ts');
+  const canvas = document.getElementById('c');
+  const gpu = createGpu(canvas);
+  useSampler(gpu.samplePacked);
+  const size = Number(q.get('size') ?? 1100);
+  const base = { pick: q.get('pick') ?? 'b', mode: q.get('mode') ?? 'together', size };
+  const frames = Number(q.get('frames') ?? 0);
+  const png = () => new Promise((done) => canvas.toBlob(done, 'image/png'));
+  const one = (t) => {
+    const t0 = performance.now();
+    const dish = growDish({ ...base, t });
+    const t1 = performance.now();
+    gpu.render(dish.layers, { view: dish.view, width: size, background: dish.background });
+    gpu.reset();
+    return { growMs: Math.round(t1 - t0), drawMs: Math.round(performance.now() - t1), layers: dish.layers.length };
+  };
+  if (frames > 0) {
+    // A looping movie: t runs from 0 to 1. With &post=name each frame goes to out/gpu/name/0001.png and so on.
+    const started = performance.now();
+    for (let k = Number(q.get('from') ?? 0); k < frames; k++) {
+      const r = one(k / frames);
+      out.textContent = `frame ${k + 1} of ${frames}: grown in ${r.growMs} ms, drawn in ${r.drawMs} ms`;
+      if (post) await fetch(`/out/gpu/${post}/${String(k + 1).padStart(4, '0')}.png`, { method: 'POST', body: await png() });
+      else await new Promise(requestAnimationFrame);
+    }
+    const result = { ...base, frames, seconds: Math.round((performance.now() - started) / 100) / 10 };
+    out.textContent = JSON.stringify(result);
+    if (post) await fetch(`/out/gpu/${post}.json`, { method: 'POST', body: JSON.stringify(result) });
+  } else {
+    const result = { ...base, t: q.has('t') ? Number(q.get('t')) : null };
+    Object.assign(result, one(result.t), { stats: { ...gpu.stats } });
+    out.textContent = JSON.stringify(result);
+    if (post) {
+      await fetch(`/out/gpu/${post}.png`, { method: 'POST', body: await png() });
+      await fetch(`/out/gpu/${post}.json`, { method: 'POST', body: JSON.stringify(result) });
+    }
+  }
+} catch (e) {
+  out.textContent = 'ERROR ' + (e.stack || e);
+  if (post) await fetch(`/out/gpu/${post}.json`, { method: 'POST', body: JSON.stringify({ error: String(e.stack || e) }) });
+}
+</script>

@@ -118,6 +118,17 @@ any edge; a dish went from 155 seconds to 41, or 13 at half size.
 starting points circle, patterns travel round their rings, thicknesses
 breathe. Every frame is a whole dish grown from scratch.
 
+**GPU version (2026-12-11).** Not an iteration. The dishes can now be grown
+and drawn in a browser with the GPU doing the field work (`src/gpu.ts`,
+`web/`). A dish at 1100 pixels takes about 2 seconds against 40 on the CPU.
+The nearest-point search, three quarters of the CPU time, became "every
+segment stamps its id on the grid, then ids spread outward" (jump flooding).
+Contours are still traced on the CPU from grids read back from the GPU, and
+that read-back is now the largest remaining cost. Pictures match the CPU's
+in composition but not pixel for pixel: contour points are placed by
+straight interpolation and thickness and gaps come from 4096-entry tables.
+The CPU path is unchanged and still pixel-identical to iteration 25.
+
 ## Where things stand
 
 Three lines of work. The nested-rings piece is at iteration 18, the

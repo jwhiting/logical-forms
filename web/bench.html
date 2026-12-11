@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>gpu bench</title>
+<script type="importmap">{"imports":{"node:fs":"./node-stub.js","node:zlib":"./node-stub.js"}}</script>
+<script>globalThis.process = { env: {}, argv: [] };</script>
+<canvas id="c" width="16" height="16"></canvas><pre id="o">running</pre>
+<script type="module">
+const { fill, stroke, regularPolygon, outline } = await import('../src/index.ts');
+const { createGpu } = await import('../src/gpu.ts');
+const gpu = createGpu(document.getElementById('c'));
+const r = {};
+const time = (name, form, n, need, reps = 200) => {
+  const grid = { x0: -300, y0: -300, cell: 600 / n, nx: n, ny: n };
+  gpu.sample(form, grid, need);
+  const t0 = performance.now();
+  for (let k = 0; k < reps; k++) gpu.sample(form, grid, need);
+  r[name] = +((performance.now() - t0) / reps).toFixed(3);
+};
+const circ = { bounds: { x0: -100, y0: -100, x1: 100, y1: 100 }, exact: true, f: () => 0, node: { op: 'circle', cx: 0, cy: 0, r: 100 } };
+const base = outline(fill(regularPolygon(5, 200)), { expand: 30, cell: 1 })[0];
+for (const n of [32, 256, 512, 900]) time(`circle ${n}`, circ, n, 1);
+for (const n of [256, 512, 900]) time(`fill need 3, ${n}`, fill(base, 80), n, 3);
+for (const n of [256, 512, 900]) time(`fill need 60, ${n}`, fill(base, 80), n, 60);
+for (const n of [256, 512, 900]) time(`stroke ${n}`, stroke(base, { width: 12 }), n, 3);
+document.getElementById('o').textContent = JSON.stringify(r);
+await fetch('/out/gpu/bench.json', { method: 'POST', body: JSON.stringify(r) });
+</script>

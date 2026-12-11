@@ -29,8 +29,15 @@ const SKIP_MARGIN = Number(process.env.SKIP_MARGIN ?? 3);
  * accurate wherever its magnitude is within `need` (see gpu.ts). When one is
  * set, contours are traced from its samples: vertices are placed by straight
  * interpolation between grid points instead of being refined against f.
+ * Grids given to a sampler have an even number of columns.
  */
-export type GridSampler = (form: Form, grid: { x0: number; y0: number; cell: number; nx: number; ny: number }, need: number) => Float32Array;
+export type GridSampler = (
+  form: Form,
+  grid: { x0: number; y0: number; cell: number; nx: number; ny: number },
+  need: number,
+  /** The level being traced. The samples returned are of field minus level, in any fixed positive scale. */
+  level: number,
+) => Float32Array | Int16Array;
 let sampler: GridSampler | null = null;
 export function useSampler(s: GridSampler | null): void {
   sampler = s;
@@ -48,7 +55,8 @@ export function contours(form: Form, opts: ContourOpts = {}): PolyCurve[] {
   const cell = opts.cell ?? span / 400;
   const x0 = b.x0 - grow - 2 * cell;
   const y0 = b.y0 - grow - 2 * cell;
-  const nx = Math.ceil((b.x1 + grow + 2 * cell - x0) / cell) + 1;
+  let nx = Math.ceil((b.x1 + grow + 2 * cell - x0) / cell) + 1;
+  if (sampler && form.node) nx += nx & 1;
   const ny = Math.ceil((b.y1 + grow + 2 * cell - y0) / cell) + 1;
 
   // Sample the field on the grid. Only samples near the level being traced
@@ -57,11 +65,11 @@ export function contours(form: Form, opts: ContourOpts = {}): PolyCurve[] {
   // further away than the tile reaches, the whole tile takes its sign and is
   // skipped. A field never changes faster than distance does (with a margin
   // for those that slightly do), so nothing can cross inside a skipped tile.
-  const v = new Float64Array(nx * ny);
   const TILE = 4;
   const reach = form.steep ? Infinity : TILE * cell * Math.SQRT1_2 * SKIP_MARGIN;
-  const sampled = sampler && form.node ? sampler(form, { x0, y0, cell, nx, ny }, Math.abs(level) + 2 * cell) : null;
-  if (sampled) for (let k = 0; k < nx * ny; k++) v[k] = sampled[k] - level || 1e-12;
+  const sampled = sampler && form.node ? sampler(form, { x0, y0, cell, nx, ny }, Math.abs(level) + 2 * cell, level) : null;
+  // Samples from a sampler are used as they come: already less the level, and only their signs and ratios matter.
+  const v = sampled ?? new Float64Array(nx * ny);
   for (let tj = 0; !sampled && tj < ny; tj += TILE) {
     for (let ti = 0; ti < nx; ti += TILE) {
       const i1 = Math.min(nx, ti + TILE);
@@ -77,44 +85,56 @@ export function contours(form: Form, opts: ContourOpts = {}): PolyCurve[] {
       }
     }
   }
-  for (let i = 0; i < nx; i++) v[i] = v[(ny - 1) * nx + i] = 1;
-  for (let j = 0; j < ny; j++) v[j * nx] = v[j * nx + nx - 1] = 1;
+  const beyond = sampled ? 32767 : 1; // any positive value: the border counts as outside
+  for (let i = 0; i < nx; i++) v[i] = v[(ny - 1) * nx + i] = beyond;
+  for (let j = 0; j < ny; j++) v[j * nx] = v[j * nx + nx - 1] = beyond;
 
   // Marching squares. Vertices live on grid edges: id = 2k for the edge going
-  // +x from sample k, 2k + 1 for the edge going +y.
-  const adj = new Map<number, number[]>();
+  // +x from sample k, 2k + 1 for the edge going +y. Each vertex gets a number
+  // in the order it is first met, and has at most two neighbours.
+  const numberOf = new Int32Array(2 * nx * ny).fill(-1);
+  const ids: number[] = [];
+  const first: number[] = [];
+  const second: number[] = [];
+  const number = (id: number): number => {
+    let m = numberOf[id];
+    if (m < 0) {
+      m = numberOf[id] = ids.length;
+      ids.push(id);
+      first.push(-1);
+      second.push(-1);
+    }
+    return m;
+  };
   const link = (a: number, c: number) => {
-    let la = adj.get(a);
-    if (!la) adj.set(a, (la = []));
-    la.push(c);
-    let lc = adj.get(c);
-    if (!lc) adj.set(c, (lc = []));
-    lc.push(a);
+    const ma = number(a);
+    const mc = number(c);
+    if (first[ma] < 0) first[ma] = mc;
+    else second[ma] = mc;
+    if (first[mc] < 0) first[mc] = ma;
+    else second[mc] = ma;
   };
   for (let j = 0; j < ny - 1; j++) {
-    for (let i = 0; i < nx - 1; i++) {
-      const k = j * nx + i;
-      const a = v[k] < 0;
+    let k = j * nx;
+    let a = v[k] < 0;
+    let d = v[k + nx] < 0;
+    for (let i = 0; i < nx - 1; i++, k++) {
       const bb = v[k + 1] < 0;
       const c = v[k + nx + 1] < 0;
-      const d = v[k + nx] < 0;
+      if (a === bb && d === c && a === d) continue; // nothing crosses this cell; a and d already hold the next cell's left side
       const bottom = a !== bb;
       const right = bb !== c;
       const top = d !== c;
       const left = a !== d;
       const n = +bottom + +right + +top + +left;
-      if (n === 0) continue;
       const eb = 2 * k;
       const er = 2 * (k + 1) + 1;
       const et = 2 * (k + nx);
       const el = 2 * k + 1;
       if (n === 2) {
-        const e: number[] = [];
-        if (bottom) e.push(eb);
-        if (right) e.push(er);
-        if (top) e.push(et);
-        if (left) e.push(el);
-        link(e[0], e[1]);
+        const e0 = bottom ? eb : right ? er : top ? et : el;
+        const e1 = left ? el : top ? et : right ? er : eb;
+        link(e0, e1);
       } else {
         // Saddle: the centre decides which pair of corners is connected.
         const centre = sampled
@@ -128,6 +148,8 @@ export function contours(form: Form, opts: ContourOpts = {}): PolyCurve[] {
           link(er, et);
         }
       }
+      a = bb;
+      d = c;
     }
   }
 
@@ -162,20 +184,19 @@ export function contours(form: Form, opts: ContourOpts = {}): PolyCurve[] {
   };
 
   // Walk the links into closed loops.
-  const seen = new Set<number>();
+  const seen = new Uint8Array(ids.length);
   const loops: PolyCurve[] = [];
-  for (const start of adj.keys()) {
-    if (seen.has(start)) continue;
+  for (let start = 0; start < ids.length; start++) {
+    if (seen[start]) continue;
     const pts: number[] = [];
     let prev = -1;
     let cur = start;
-    while (!seen.has(cur)) {
-      seen.add(cur);
-      const p = vertex(cur);
+    while (!seen[cur]) {
+      seen[cur] = 1;
+      const p = vertex(ids[cur]);
       pts.push(p[0], p[1]);
-      const nb = adj.get(cur)!;
-      const nxt = nb[0] !== prev ? nb[0] : nb[1];
-      if (nxt === undefined) break;
+      const nxt = first[cur] !== prev ? first[cur] : second[cur];
+      if (nxt < 0) break;
       prev = cur;
       cur = nxt;
     }
