@@ -47,6 +47,10 @@
   .versus .what { color: var(--dim); font-size: 2vh; text-transform: uppercase; letter-spacing: 0.1em; width: 20%; padding-top: 2.4vh; }
   .wide img { max-width: 100%; max-height: 66vh; border-radius: 0.8vh; display: block; margin: 0 auto; }
   .full { padding: 0; align-items: center; justify-content: center; background: #000; }
+  .live { padding: 2vh 2vw 3vh; align-items: stretch; }
+  .live iframe { flex: 1; width: 100%; border: 1px solid var(--line); border-radius: 0.8vh; background: #111216; }
+  .live p { font-size: 1.7vh; margin: 1vh 0 0; max-width: none; }
+  .live code { font: 1.6vh ui-monospace, Menlo, monospace; color: var(--ink); }
   .full video { height: 100vh; max-width: 100vw; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 3vw; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 1.2vh; padding: 2.6vh 2.4vw; }
@@ -386,6 +390,13 @@ relax into smooth waves …</pre>
   <aside>Back to the animation, now that they know how it came to be. Every frame is a whole dish grown from scratch. Starting points circle, patterns travel round their rings, thicknesses breathe. Iteration 26.</aside>
 </section>
 
+<!-- 26 -->
+<section class="live">
+  <iframe data-src="http://localhost:8377/web/" title="The dish playground"></iframe>
+  <p class="dim">Live, on this laptop's GPU. If this is blank, run <code>node web/serve.ts</code> in the repo and open the deck at <code>http://localhost:8377/deck/</code>. Click the dark margin to get the arrow keys back.</p>
+  <aside>The same dish, grown fresh in about a second each time a setting changes. Press "Surprise me" a few times, then drag Thickness and Spacing to their ends. Every picture is the same rules with different numbers. To move on, click the margin outside the frame first.</aside>
+</section>
+
 <div id="bar"></div>
 <div id="count"></div>
 <div id="help">← → move · F full screen · N notes</div>
@@ -453,6 +464,9 @@ relax into smooth waves …</pre>
       s.classList.toggle('active', i === at);
       const v = s.querySelector('video');
       if (v) { if (i === at) { v.currentTime = 0; v.play().catch(() => {}); } else v.pause(); }
+      // The live page is loaded the first time its slide is shown, so it does no work before then.
+      const live = s.querySelector('iframe[data-src]');
+      if (live && i === at && !live.src) live.src = location.protocol === 'file:' ? live.dataset.src : '../web/';
     });
     bar.style.width = ((at + 1) / slides.length) * 100 + '%';
     count.textContent = at + 1 + ' / ' + slides.length;

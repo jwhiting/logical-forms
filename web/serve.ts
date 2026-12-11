@@ -2,7 +2,8 @@
 // files, turning TypeScript into JavaScript on the way out, and accepts
 // frames posted back from the page so they can be joined into a movie.
 //
-//   node web/serve.ts            then open http://localhost:8377/web/
+//   node web/serve.ts            then open http://localhost:8377/web/ (the playground)
+//                                or http://localhost:8377/deck/ (the slide deck, with the playground live on its last slide)
 
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -36,7 +37,14 @@ createServer((req, res) => {
   try {
     let body: Buffer | string = readFileSync(join(root, path));
     if (path.endsWith('.ts')) body = stripTypeScriptTypes(body.toString('utf8'));
-    res.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(body);
+    const head = { 'content-type': types[extname(path)] ?? 'application/octet-stream', 'cache-control': 'no-store', 'accept-ranges': 'bytes' };
+    // Browsers ask for movies in pieces.
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+    if (range && typeof body !== 'string') {
+      const start = range[1] ? Number(range[1]) : 0;
+      const end = range[2] ? Math.min(Number(range[2]), body.length - 1) : body.length - 1;
+      res.writeHead(206, { ...head, 'content-range': `bytes ${start}-${end}/${body.length}` }).end(body.subarray(start, end + 1));
+    } else res.writeHead(200, head).end(body);
   } catch (e) {
     res.writeHead(404).end(String(e));
   }
