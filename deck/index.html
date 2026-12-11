@@ -117,25 +117,6 @@
 
 <!-- 6 -->
 <section>
-  <div class="kicker">Why these are "logical" shapes</div>
-  <div class="row">
-    <div class="text">
-      <h2>A shape is a question, not a drawing</h2>
-      <p>Nothing is stored as pixels or polygons. A shape is a small function that answers one question for any point: <em>how far am I from your edge, and am I inside or outside?</em></p>
-      <ul>
-        <li><b>Pushing an outline out by 11</b> is collecting every point that answers "11 outside". Each band here is one more step.</li>
-        <li><b>Combining two shapes</b> is asking both and keeping the nearer answer.</li>
-        <li><b>Drawing</b> is asking once per pixel, at whatever size you like.</li>
-      </ul>
-      <p class="dim" style="margin-top:2vh">So a rule changes the description, and the picture follows. That is what makes the next rule possible.</p>
-    </div>
-    <div class="pic"><img src="assets/field.png" alt="Bands of equal distance round a shape"></div>
-  </div>
-  <aside>This is the one piece of machinery worth knowing, and it sets up rule 4: the bands in this picture are the shape's outline pushed out step by step, read straight off the shape's answers.</aside>
-</section>
-
-<!-- 7 -->
-<section>
   <div class="kicker">Rule 4</div>
   <h2>A shape's outline, pushed outward, is a new path</h2>
   <div class="steps">
@@ -146,7 +127,7 @@
   <aside>This is the rule that makes it generative. The red line is not drawn by hand; it is derived from the black shape. Change the black shape and the red line follows.</aside>
 </section>
 
-<!-- 8 -->
+<!-- 7 -->
 <section>
   <div class="kicker">Rule 5</div>
   <h2>Repeat, with a different rule each time</h2>
@@ -157,6 +138,25 @@
     <figure><img src="assets/nest-14.png" alt=""><figcaption>Fourteen. The small dents left by gaps travel outward.</figcaption></figure>
   </div>
   <aside>Every ring follows the outline of the ring inside it, and gets its own gaps and thickness. That is the entire system. From here on, each slide is one new instruction added to it.</aside>
+</section>
+
+<!-- 8 -->
+<section>
+  <div class="kicker">Why these are "logical" shapes</div>
+  <div class="row">
+    <div class="text">
+      <h2>A shape is a question, not a drawing</h2>
+      <p>Nothing is stored as pixels or polygons. A shape is a small function that answers one question for any point: <em>how far am I from your edge, and am I inside or outside?</em></p>
+      <ul>
+        <li><b>Pushing an outline out by 11</b> is collecting every point that answers "11 outside". Each band here is one more step.</li>
+        <li><b>Combining two shapes</b> is asking both and keeping the nearer answer.</li>
+        <li><b>Drawing</b> is asking once per pixel, at whatever size you like.</li>
+      </ul>
+      <p class="dim" style="margin-top:2vh">So a rule changes the description, and the picture follows. That is why five rules were enough.</p>
+    </div>
+    <div class="pic"><img src="assets/field.png" alt="Bands of equal distance round a shape"></div>
+  </div>
+  <aside>The one piece of machinery worth knowing. The bands in this picture are rule 4 at work: the shape's outline pushed out step by step, read straight off the shape's answers. Everything from here on is my instructions layered on these rules.</aside>
 </section>
 
 <!-- 9 -->
