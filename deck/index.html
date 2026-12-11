@@ -53,7 +53,7 @@
   .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 1.2vh; padding: 2vh 1.2vw; }
   .stat b { display: block; font-size: 5.4vh; font-weight: 700; color: var(--accent); line-height: 1; margin-bottom: 0.8vh; }
   .stat span { font-size: 2vh; color: var(--dim); line-height: 1.3; display: block; }
-  #tree { width: 100%; height: 70vh; }
+  #tree { width: 100%; height: 64vh; }
   #bar { position: fixed; left: 0; bottom: 0; height: 0.5vh; background: var(--accent); transition: width 0.2s; z-index: 5; }
   #count { position: fixed; right: 1.4vw; bottom: 1.4vh; font-size: 1.7vh; color: var(--dim); z-index: 5; }
   #notes { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(10, 10, 14, 0.94); border-top: 1px solid var(--line);
@@ -117,6 +117,25 @@
 
 <!-- 6 -->
 <section>
+  <div class="kicker">Why these are "logical" shapes</div>
+  <div class="row">
+    <div class="text">
+      <h2>A shape is a question, not a drawing</h2>
+      <p>Nothing is stored as pixels or polygons. A shape is a small function that answers one question for any point: <em>how far am I from your edge, and am I inside or outside?</em></p>
+      <ul>
+        <li><b>Pushing an outline out by 11</b> is collecting every point that answers "11 outside". Each band here is one more step.</li>
+        <li><b>Combining two shapes</b> is asking both and keeping the nearer answer.</li>
+        <li><b>Drawing</b> is asking once per pixel, at whatever size you like.</li>
+      </ul>
+      <p class="dim" style="margin-top:2vh">So a rule changes the description, and the picture follows. That is what makes the next rule possible.</p>
+    </div>
+    <div class="pic"><img src="assets/field.png" alt="Bands of equal distance round a shape"></div>
+  </div>
+  <aside>This is the one piece of machinery worth knowing, and it sets up rule 4: the bands in this picture are the shape's outline pushed out step by step, read straight off the shape's answers.</aside>
+</section>
+
+<!-- 7 -->
+<section>
   <div class="kicker">Rule 4</div>
   <h2>A shape's outline, pushed outward, is a new path</h2>
   <div class="steps">
@@ -127,7 +146,7 @@
   <aside>This is the rule that makes it generative. The red line is not drawn by hand; it is derived from the black shape. Change the black shape and the red line follows.</aside>
 </section>
 
-<!-- 7 -->
+<!-- 8 -->
 <section>
   <div class="kicker">Rule 5</div>
   <h2>Repeat, with a different rule each time</h2>
@@ -140,7 +159,7 @@
   <aside>Every ring follows the outline of the ring inside it, and gets its own gaps and thickness. That is the entire system. From here on, each slide is one new instruction added to it.</aside>
 </section>
 
-<!-- 8 -->
+<!-- 9 -->
 <section>
   <div class="kicker">Iteration 3 · the first instruction about pattern</div>
   <div class="row">
@@ -155,7 +174,7 @@
   <aside>From here the talk is the journey: my instruction on the left, what it produced on the right. This sentence is rule 3, asked for in my own words.</aside>
 </section>
 
-<!-- 9 -->
+<!-- 10 -->
 <section>
   <div class="kicker">Checkpoint · iteration 6</div>
   <div class="row">
@@ -170,17 +189,44 @@
   <aside>I didn't have the word "crease". I described what I saw, got an explanation, then asked for an image built to make the explanation visible. Understanding first, then control.</aside>
 </section>
 
-<!-- 10 -->
+<!-- 11 -->
 <section>
-  <div class="kicker">Checkpoint · iterations 11 and 14</div>
-  <div class="pair">
-    <figure><img src="../iterations/011/nested.png" alt="Iteration 11"><figcaption><b>11.</b> "can we accentuate the thickness more extremely when the interruptions are frequent?"</figcaption></figure>
-    <figure><img src="../iterations/014/nested.png" alt="Iteration 14"><figcaption><b>14.</b> "let's go for geometric regularity now… the two sections are 180 degrees opposing each other… rotated thirty degrees"</figcaption></figure>
+  <div class="kicker">Checkpoint · iteration 11</div>
+  <div class="row">
+    <div class="text">
+      <h2>Pushing an idea to its extreme</h2>
+      <div class="quote small">"can we accentuate the thickness more extremely when the interruptions are frequent?"</div>
+      <p>Rule 3 again: thicker where the gaps come faster. Turned up until the rings bulge and every ring outside them has to swerve.</p>
+    </div>
+    <div class="pic"><img src="../iterations/011/nested.png" alt="Iteration 11"></div>
   </div>
-  <aside>Push an idea to an extreme to see what it is, then pull back and impose order. Each of these was one sentence.</aside>
+  <aside>You have already seen this rule on a single ring. Here it is at full strength, across forty rings.</aside>
 </section>
 
-<!-- 11 -->
+<!-- 12 -->
+<section>
+  <div class="kicker">Checkpoint · iteration 12 · a new rule, in my words</div>
+  <h2>The bump</h2>
+  <div class="quote small" style="max-width:none">"it deviates 90 degrees to the right from its line, draws a semi circle going 180 degrees leftwards over time, returns to its line and turns 90 degrees right again"</div>
+  <div class="steps">
+    <figure><img src="assets/bump-0.png" alt=""><figcaption>A ring's path.</figcaption></figure>
+    <figure><img src="assets/bump-1.png" alt=""><figcaption>It turns out, draws a semicircle, and returns.</figcaption></figure>
+    <figure><img src="assets/bump-2.png" alt=""><figcaption>Rule 4 does the rest: every later ring inherits it.</figcaption></figure>
+  </div>
+  <aside>This is how I would describe any new idea: as directions for someone walking the path. I only described one ring. The bump spreading outward is not something I asked for; it falls out of rule 4.</aside>
+</section>
+
+<!-- 13 -->
+<section>
+  <div class="kicker">Checkpoint · iterations 12 and 14</div>
+  <div class="pair">
+    <figure><img src="../iterations/012/nested.png" alt="Iteration 12"><figcaption><b>12.</b> One bump, on one ring, in the real piece.</figcaption></figure>
+    <figure><img src="../iterations/014/nested.png" alt="Iteration 14"><figcaption><b>14.</b> "let's go for geometric regularity now… the two sections are 180 degrees opposing each other… rotated thirty degrees. at the tenth ring, i want six bumps, spread 60 degrees apart"</figcaption></figure>
+  </div>
+  <aside>Once a rule exists it can be counted and placed. One bump becomes six, the dense regions become two per ring, and each ring is turned thirty degrees from the last.</aside>
+</section>
+
+<!-- 14 -->
 <section>
   <div class="kicker">Checkpoint · iterations 16 and 17</div>
   <div class="pair">
@@ -190,7 +236,7 @@
   <aside>This is the aesthetic loop. I look, I say what I like and what's wrong in plain terms, and I propose a structural fix. I also spotted from the contour shapes alone that the dot's size function was discontinuous, and I was right.</aside>
 </section>
 
-<!-- 12 -->
+<!-- 15 -->
 <section>
   <div class="kicker">End of the first line · iteration 18</div>
   <div class="row">
@@ -209,7 +255,7 @@
   <aside>Every feature on this list is one instruction I gave. You can read the image as a stack of sentences.</aside>
 </section>
 
-<!-- 13 -->
+<!-- 16 -->
 <section>
   <div class="kicker">Eighteen steps in · how I kept track</div>
   <div class="row">
@@ -245,15 +291,16 @@ relax into smooth waves …</pre>
   <aside>I asked for this at iteration 2 and said I didn't care how it was done. Claude set up notes files, an index, and a git tag per iteration, and wrote the procedure into the repo so any future session follows it.</aside>
 </section>
 
-<!-- 14 -->
+<!-- 17 -->
 <section>
   <div class="kicker">Genealogy</div>
   <h2>26 iterations, three lines of work</h2>
   <svg id="tree" viewBox="0 0 1300 560" preserveAspectRatio="xMidYMid meet"></svg>
+  <p class="dim" style="max-width:none; font-size:2.2vh">Each step has notes, an image and a git tag. Underneath: about 2,600 lines of TypeScript, no dependencies, none written by me.</p>
   <aside>Solid lines are parents; dashed lines are borrowed ideas. The second line starts fresh at 19 but borrows from 11, 12 and 15. The colonies line grows out of the kit at 22. The animation borrows the idea of a time input from an earlier test on the nested rings.</aside>
 </section>
 
-<!-- 15 -->
+<!-- 18 -->
 <section>
   <div class="kicker">Checkpoint · iteration 19</div>
   <div class="row">
@@ -268,7 +315,7 @@ relax into smooth waves …</pre>
   <aside>A different mode of working: ask for breadth, then select. The four I picked became a kit.</aside>
 </section>
 
-<!-- 16 -->
+<!-- 19 -->
 <section>
   <div class="kicker">Checkpoint · iterations 21 and 22</div>
   <h2>A kit of styles: reorder, re-parameterise, recolour</h2>
@@ -277,7 +324,7 @@ relax into smooth waves …</pre>
   <aside>Permutation as a method. Same six styles, different order and settings, five results per iteration. The palettes were Claude's choices: Bauhaus, woodblock, neon, mid-century, desert.</aside>
 </section>
 
-<!-- 17 -->
+<!-- 20 -->
 <section>
   <div class="kicker">Checkpoint · iteration 23</div>
   <h2>Expanding the concept: colonies on a dish</h2>
@@ -285,7 +332,7 @@ relax into smooth waves …</pre>
   <aside>One sentence about petri dishes produced this. Each colony has its own ground colour that ends where the colony ends. But look at the borders.</aside>
 </section>
 
-<!-- 18 -->
+<!-- 21 -->
 <section>
   <div class="kicker">Checkpoint · iterations 23, 24, 25</div>
   <h2>Pushing back on a shortcut</h2>
@@ -295,26 +342,7 @@ relax into smooth waves …</pre>
   <aside>I reasoned from the picture to the algorithm: straight borders imply circular growth, and these aren't circles. Claude confirmed it had taken a shortcut and laid out the real options. I asked for one image per rule.</aside>
 </section>
 
-<!-- 19 -->
-<section>
-  <div class="kicker">Under the hood</div>
-  <div class="row">
-    <div class="text">
-      <h2>A shape is a question, not a drawing</h2>
-      <p>Nothing is stored as pixels or polygons. A shape is a small function that answers one question for any point: <em>how far am I from your edge, and am I inside or outside?</em></p>
-      <ul>
-        <li><b>Pushing an outline out by 11</b> is collecting every point that answers "11 outside". Each band here is one more step.</li>
-        <li><b>Combining two shapes</b> is asking both and keeping the nearer answer.</li>
-        <li><b>Drawing</b> is asking once per pixel, at whatever size you like.</li>
-      </ul>
-      <p class="dim" style="margin-top:2vh">About 2,600 lines of TypeScript, no dependencies, none written by me. 26 tagged iterations. A dish took 155 seconds, then 13 after I asked for "the low-hanging fruit".</p>
-    </div>
-    <div class="pic"><img src="assets/field.png" alt="Bands of equal distance round a shape"></div>
-  </div>
-  <aside>This is why rule 4 is cheap and why gaps shape what follows: the outline is read off the shape's answers. I asked why rendering was slow and got this explanation in plain language; I chose the fix from a list of three and still did not read the code.</aside>
-</section>
-
-<!-- 20 -->
+<!-- 22 -->
 <section>
   <div class="kicker">Judgment</div>
   <h2>Where taste came from, and where it failed</h2>
@@ -339,7 +367,7 @@ relax into smooth waves …</pre>
   <aside>All three were caught by looking carefully and asking a direct question. In each case it owned the mistake and fixed it. The lesson: stay curious about what you're shown.</aside>
 </section>
 
-<!-- 21 -->
+<!-- 23 -->
 <section>
   <div class="kicker">What this changes</div>
   <h2>The cost of trying an idea fell to a sentence</h2>
@@ -352,7 +380,7 @@ relax into smooth waves …</pre>
   <aside>Open question for discussion: what in our own work looks like this? Where are we limited by implementation cost when we could be limited by judgment?</aside>
 </section>
 
-<!-- 22 -->
+<!-- 24 -->
 <section class="full">
   <video src="../iterations/026/dish-b.mp4" loop muted playsinline></video>
   <aside>Back to the animation, now that they know how it came to be. Every frame is a whole dish grown from scratch. Starting points circle, patterns travel round their rings, thicknesses breathe. Iteration 26.</aside>

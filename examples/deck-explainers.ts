@@ -4,7 +4,7 @@
 import { writeFileSync } from 'node:fs';
 import type { Form, Layer } from '../src/index.ts';
 import {
-  circle, regularPolygon, fill, stroke, wave, rhythm, frequency, offset, union, outline, renderPNG,
+  circle, bump, regularPolygon, fill, stroke, wave, rhythm, frequency, offset, union, outline, renderPNG,
 } from '../src/index.ts';
 
 const ink = '#1d1f27';
@@ -79,3 +79,20 @@ for (let k = warm.length; k >= 1; k--) {
 }
 field.push({ form: shape, color: ink });
 save('field', field, 170, 640, '#fdf6e8');
+
+// 7. The bump: the path leaves its line, draws a semicircle, and returns.
+// Every later ring follows the outline of the one inside, so it inherits the bump.
+const plain = circle(70);
+const bumped = bump(plain, { at: 90, radius: 24 });
+save('bump-0', one(stroke(plain, { width: 7 })), 190);
+save('bump-1', one(stroke(bumped, { width: 7 })), 190);
+{
+  const layers: Layer[] = [];
+  let form: Form = stroke(bumped, { width: 7 });
+  layers.push({ form, color: ink });
+  for (let k = 1; k < 7; k++) {
+    form = stroke(largest(outline(form, { expand: 9, cell: 0.5 })), { width: 5 });
+    layers.push({ form, color: k % 2 ? red : ink });
+  }
+  save('bump-2', layers, 190);
+}
