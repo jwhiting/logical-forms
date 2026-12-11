@@ -47,7 +47,7 @@ export function contours(form: Form, opts: ContourOpts = {}): PolyCurve[] {
   // for those that slightly do), so nothing can cross inside a skipped tile.
   const v = new Float64Array(nx * ny);
   const TILE = 4;
-  const reach = TILE * cell * Math.SQRT1_2 * SKIP_MARGIN;
+  const reach = form.steep ? Infinity : TILE * cell * Math.SQRT1_2 * SKIP_MARGIN;
   for (let tj = 0; tj < ny; tj += TILE) {
     for (let ti = 0; ti < nx; ti += TILE) {
       const i1 = Math.min(nx, ti + TILE);

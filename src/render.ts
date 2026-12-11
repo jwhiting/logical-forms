@@ -33,6 +33,9 @@ export function renderPNG(layers: Layer[], opts: RenderOpts & { width: number })
   const buf = new Float32Array(W * H * 3);
   for (let i = 0; i < W * H; i++) buf.set(bg, i * 3);
 
+  const TILE = 8;
+  // Same margin as contour tracing: fields may change a little faster than distance.
+  const reach = TILE * px * Math.SQRT1_2 * Number(process.env.SKIP_MARGIN ?? 3) + px;
   for (const layer of layers) {
     const [r, g, b] = rgb(layer.color);
     const op = layer.opacity ?? 1;
@@ -41,17 +44,31 @@ export function renderPNG(layers: Layer[], opts: RenderOpts & { width: number })
     const i1 = Math.min(W - 1, Math.ceil((bb.x1 - view.x0) / px) + 1);
     const j0 = Math.max(0, Math.floor((view.y1 - bb.y1) / px) - 1);
     const j1 = Math.min(H - 1, Math.ceil((view.y1 - bb.y0) / px) + 1);
-    for (let j = j0; j <= j1; j++) {
-      const y = view.y1 - (j + 0.5) * px;
-      for (let i = i0; i <= i1; i++) {
-        let c = 0.5 - layer.form.f(view.x0 + (i + 0.5) * px, y) / px;
-        if (c <= 0) continue;
-        if (c > 1) c = 1;
-        c *= op;
-        const o = (j * W + i) * 3;
-        buf[o] += (r - buf[o]) * c;
-        buf[o + 1] += (g - buf[o + 1]) * c;
-        buf[o + 2] += (b - buf[o + 2]) * c;
+    // Pixels are taken a tile at a time. One sample at the tile's centre
+    // settles most tiles: if the form's edge is further away than the tile
+    // reaches, the tile is wholly outside (skipped) or wholly inside
+    // (painted solid) and its pixels need no samples of their own.
+    for (let tj = j0; tj <= j1; tj += TILE) {
+      for (let ti = i0; ti <= i1; ti += TILE) {
+        const ie = Math.min(i1, ti + TILE - 1);
+        const je = Math.min(j1, tj + TILE - 1);
+        const centre = layer.form.f(view.x0 + (ti + TILE / 2) * px, view.y1 - (tj + TILE / 2) * px);
+        const far = layer.form.steep ? Infinity : reach;
+        if (centre > far) continue;
+        const solid = centre < -far;
+        for (let j = tj; j <= je; j++) {
+          const y = view.y1 - (j + 0.5) * px;
+          for (let i = ti; i <= ie; i++) {
+            let c = solid ? 1 : 0.5 - layer.form.f(view.x0 + (i + 0.5) * px, y) / px;
+            if (c <= 0) continue;
+            if (c > 1) c = 1;
+            c *= op;
+            const o = (j * W + i) * 3;
+            buf[o] += (r - buf[o]) * c;
+            buf[o + 1] += (g - buf[o + 1]) * c;
+            buf[o + 2] += (b - buf[o + 2]) * c;
+          }
+        }
       }
     }
   }

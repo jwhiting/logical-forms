@@ -205,6 +205,7 @@ function dish(name: string): Layer[] {
   const clipped = (form: Form, bar: (x: number, y: number) => number): Form => ({
     bounds: form.bounds,
     exact: false,
+    steep: form.steep,
     f: (x, y) => {
       const c = bar(x, y);
       return c > 3 ? c : Math.max(c, form.f(x, y));

@@ -148,6 +148,7 @@ for (let tick = 1; tick <= MAX_TICKS && colonies.some((c) => c.growing); tick++)
         : {
             bounds: placed.bounds,
             exact: false,
+            steep: placed.steep,
             f: (x, y) => {
               const edge = body.f(x, y) + INSET;
               return edge > 3 ? edge : Math.max(edge, placed.f(x, y));

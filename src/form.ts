@@ -18,6 +18,12 @@ export interface Form {
    * carries its uninterrupted self here.
    */
   readonly envelope?: Form;
+  /**
+   * True when f can jump: its value may change much faster than distance
+   * does, as where a stroke's thickness steps abruptly. Tracing and
+   * rendering then sample every point instead of skipping ahead.
+   */
+  readonly steep?: boolean;
 }
 
 export type WidthFn = (u: number) => number;
@@ -229,15 +235,21 @@ export function stroke(curve: Curve, opts: StrokeOpts): Form {
   const W = (u: number): number => (wf ? Math.max(0, wf(u)) : w0);
   let wmax = w0;
   let wmin = w0;
+  let jump = 0;
   if (wf) {
     wmax = 0;
     wmin = Infinity;
+    let last = W(719 / 720);
     for (let i = 0; i < 720; i++) {
       const w = W(i / 720);
       wmax = Math.max(wmax, w);
       wmin = Math.min(wmin, w);
+      jump = Math.max(jump, Math.abs(w - last));
+      last = w;
     }
   }
+  // Thickness that changes by more than twice the distance travelled.
+  const steep = jump > (2 * curve.length) / 720;
   const outward = opts.variance === 'outward' && wf !== null;
   // Inner half-width is fixed in outward mode; the outer half takes the rest.
   const inner = wmin / 2;
@@ -260,6 +272,7 @@ export function stroke(curve: Curve, opts: StrokeOpts): Form {
     return {
       bounds,
       exact: false,
+      steep,
       f(x, y) {
         curve.nearest(x, y, hit, maxD);
         if (hit.d === Infinity) return band;
@@ -336,6 +349,7 @@ export function stroke(curve: Curve, opts: StrokeOpts): Form {
   return {
     bounds,
     exact: false,
+    steep,
     envelope,
     f(x, y) {
       curve.nearest(x, y, hit, maxD);
@@ -388,6 +402,7 @@ export function union(...forms: Form[]): Form {
   return {
     bounds: forms.map((f) => f.bounds).reduce(unionBounds),
     exact: false,
+    steep: forms.some((f) => f.steep),
     envelope: forms.some((f) => f.envelope) ? union(...forms.map((f) => f.envelope ?? f)) : undefined,
     f(x, y) {
       let v = Infinity;
@@ -413,6 +428,7 @@ export function intersect(a: Form, b: Form): Form {
       y1: Math.min(a.bounds.y1, b.bounds.y1),
     },
     exact: false,
+    steep: a.steep || b.steep,
     f: (x, y) => Math.max(a.f(x, y), b.f(x, y)),
   };
 }
@@ -421,6 +437,7 @@ export function subtract(a: Form, b: Form): Form {
   return {
     bounds: a.bounds,
     exact: false,
+    steep: a.steep || b.steep,
     f: (x, y) => Math.max(a.f(x, y), -b.f(x, y)),
   };
 }
@@ -430,6 +447,7 @@ export function translate(form: Form, dx: number, dy: number): Form {
   return {
     bounds: { x0: b.x0 + dx, y0: b.y0 + dy, x1: b.x1 + dx, y1: b.y1 + dy },
     exact: form.exact,
+    steep: form.steep,
     envelope: form.envelope && translate(form.envelope, dx, dy),
     f: (x, y) => form.f(x - dx, y - dy),
   };
