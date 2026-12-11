@@ -38,6 +38,14 @@ settings.cell = Number(process.env.CELL ?? (1.2 * 1100) / SIZE);
 const GAP = 6; // bare dish kept between two colonies' grounds
 const INSET = 5; // rings stop this far inside their colony's ground where it is hemmed in
 const MAX_TICKS = 60;
+// Animation: T runs from 0 to 1 over a looping movie (see examples/animate.ts)
+// and OUT names the frame's file. Over the loop each colony's starting point
+// travels a small circle, patterns travel round their rings, and
+// thicknesses swell and shrink. Each colony's sequence of styles is fixed in
+// advance so that it is the same in every frame.
+const T = process.env.T === undefined ? null : Number(process.env.T);
+const OUT = process.env.OUT;
+const TURN = 2 * Math.PI;
 
 interface Colony {
   x: number;
@@ -49,7 +57,8 @@ interface Colony {
   lifespan: number;
   growing: boolean;
   path: Curve; // where the next layer goes, in the colony's own coordinates
-  spec: Spec;
+  script: Spec[]; // its styles in order; fixed in advance when animating
+  done: number; // layers laid so far
   body: Form; // the ground it holds so far, in dish coordinates
   area: number;
   layers: Layer[]; // in dish coordinates, innermost last
@@ -68,21 +77,72 @@ for (let tries = 0; starts.length < d.colonies && tries < 20000; tries++) {
   if (starts.every((s) => Math.hypot(s.x - x, s.y - y) >= need)) starts.push({ x, y, head: rng.between(0, 0.3 * apart) });
 }
 
+if (T !== null) {
+  // Each starting point travels its own small circle, so the colonies set
+  // off in different directions and are back where they began at the end.
+  starts.forEach((s, i) => {
+    const m = random(d.seed * 7919 + i);
+    const at = m.between(0, TURN);
+    const size = m.between(25, 45);
+    const way = m.next() < 0.5 ? -1 : 1;
+    s.x += size * (Math.cos(TURN * T * way + at) - Math.cos(at));
+    s.y += size * (Math.sin(TURN * T * way + at) - Math.sin(at));
+  });
+}
+
+/** How much one layer adds to a colony's radius, roughly; used to plan styles ahead. */
+const advance = (spec: Spec) => (spec.kind === 'pinwheel' ? spec.rings * ((spec.width ?? 9) + (spec.spacing ?? 7)) : reachOf(spec)) + 12;
+
+/** A layer's settings at time T: patterns travel round the ring, thicknesses breathe. */
+function atTime(spec: Spec, colony: number, layer: number): Spec {
+  if (T === null) return spec;
+  const m = random(d.seed * 104729 + colony * 1009 + layer * 31);
+  const way = m.next() < 0.5 ? -1 : 1;
+  const at = m.between(0, TURN);
+  const breathe = (depth: number) => 1 + depth * Math.sin(TURN * T + at);
+  // Travel by one repeat of the pattern over the loop, so the end matches the start.
+  const travel = (repeats: number) => (way * 360 * T) / Math.max(1, repeats);
+  switch (spec.kind) {
+    case 'line':
+      return spec;
+    case 'flower':
+      return { ...spec, at: spec.at.map((a) => a + travel(spec.at.length)), radius: spec.radius * breathe(0.2) };
+    case 'keystone':
+      return { ...spec, phase: (spec.phase ?? 0) + travel(spec.cycles), amp: spec.amp * breathe(0.4) };
+    case 'necklace':
+      return { ...spec, phase: (spec.phase ?? 0) + travel(spec.cycles), max: Math.max(spec.min + 3, spec.max * breathe(0.3)) };
+    case 'sunburst':
+      return { ...spec, phase: (spec.phase ?? 0) + (spec.cycles ? travel(spec.cycles) : 0), amp: spec.amp * breathe(0.45) };
+    case 'pinwheel':
+      return { ...spec, phase: travel(spec.count), turn: spec.turn + 6 * Math.sin(TURN * T + at) };
+  }
+}
+
 const colonies: Colony[] = starts.map((s, i) => {
   // Each colony has its own random source, so it makes the same choices in every mode.
   const own = random(d.seed * 1000 + i);
   const scheme = SCHEMES[d.schemes[i % d.schemes.length]];
   const inks = own.shuffle(scheme.inks);
   const rho = own.between(13, 26);
+  const lifespan = i >= 2 && own.next() < 0.35 ? own.int(3, 6) : MAX_TICKS;
+  const script = [nextSpec(own, rho, null)];
+  if (T !== null) {
+    // Plan every layer now, from a nominal size, so the plan cannot depend on the frame.
+    for (let k = 1, size = rho; k <= MAX_TICKS; k++) {
+      size += advance(script[k - 1]);
+      script.push(nextSpec(own, size, script[k - 1].kind));
+    }
+  }
   return {
     ...s,
     rng: own,
     colour: { flower: inks[0], keystone: inks[1], necklace: inks[2], sunburst: inks[3], line: inks[3], pinwheel: [inks[4], inks[0]] },
     ground: scheme.ground,
-    lifespan: i >= 2 && own.next() < 0.35 ? own.int(3, 6) : MAX_TICKS,
+    lifespan,
     growing: true,
     path: circle(rho),
-    spec: nextSpec(own, rho, null),
+    script,
+    done: 0,
     body: translate(fill(circle(rho), 40), s.x, s.y),
     area: Math.PI * rho * rho,
     layers: [{ form: translate(fill(circle(rho * 0.42)), s.x, s.y), color: inks[3] }],
@@ -118,9 +178,12 @@ for (let tick = 1; tick <= MAX_TICKS && colonies.some((c) => c.growing); tick++)
   for (const i of order) {
     const c = colonies[i];
     if (!c.growing) continue;
-    const { drawn, next } = make(c.spec, c.path);
+    const planned = c.script[c.done];
+    const spec = atTime(planned, i, c.done);
+    const { drawn, next } = make(spec, c.path);
     const rho = Math.sqrt(c.area / Math.PI);
-    const following = nextSpec(c.rng, rho + reachOf(c.spec) + 12, c.spec.kind);
+    if (c.script.length <= c.done + 1) c.script.push(nextSpec(c.rng, rho + reachOf(planned) + 12, planned.kind));
+    const following = atTime(c.script[c.done + 1], i, c.done + 1);
     const heal = Math.max(18, 1.25 * reachOf(following));
     // Where the colony would get to this tick if nothing stood in its way...
     const free = largest(outline(next, { expand: 12, cell: settings.cell, origin, heal }));
@@ -143,7 +206,7 @@ for (let tick = 1; tick <= MAX_TICKS && colonies.some((c) => c.growing); tick++)
     const hemmed = free.area - area > 0.002 * free.area;
     const gained = area - c.area;
 
-    const colourOf = c.colour[c.spec.kind];
+    const colourOf = c.colour[spec.kind];
     (Array.isArray(drawn) ? drawn : [drawn]).forEach((form, j) => {
       const placed = translate(form, c.x, c.y);
       const clipped: Form = !hemmed
@@ -164,7 +227,7 @@ for (let tick = 1; tick <= MAX_TICKS && colonies.some((c) => c.growing); tick++)
     c.area = area;
     // Alone: carry on from the unhindered shape. Together: from the shape as hemmed in.
     c.path = (MODE === 'together' ? outer : free) as unknown as Curve;
-    c.spec = following;
+    c.done++;
     if (tick >= c.lifespan || gained < 250) c.growing = false;
   }
   const live = colonies.filter((c) => c.growing).length;
@@ -182,6 +245,6 @@ for (const c of colonies) {
 const half = R + 40;
 const view = { x0: -half, y0: -half, x1: half, y1: half };
 mkdirSync(new URL('../out/', import.meta.url), { recursive: true });
-const file = `colonies-${PICK}-${MODE}.png`;
-writeFileSync(new URL(`../out/${file}`, import.meta.url), renderPNG(layers, { view, width: SIZE, background: d.outside }));
-console.log(`wrote out/${file} in ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+const file = OUT ?? new URL(`../out/colonies-${PICK}-${MODE}.png`, import.meta.url);
+writeFileSync(file, renderPNG(layers, { view, width: SIZE, background: d.outside }));
+console.log(`wrote ${OUT ?? `out/colonies-${PICK}-${MODE}.png`} in ${((Date.now() - t0) / 1000).toFixed(0)}s`);
