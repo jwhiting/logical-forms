@@ -69,6 +69,8 @@ environment:
 | `examples/nested.ts` | **The piece**: the current iteration of the artwork |
 | `examples/gallery.ts` | A reference sheet of the basic shapes |
 | `examples/explorations.ts` | A second sheet: twelve varied studies of what the mechanics can do |
+| `examples/study-layers.ts` | A compositional study layering four of those styles, told apart by colour |
+| `studies/` | Saved renders of the explorations and studies |
 | `iterations/` | The record of every iteration (see below) |
 | `JOURNAL.md` | The story of the work in order, one entry per iteration |
 | `CLAUDE.md` | Working procedure for Claude |
