@@ -394,8 +394,8 @@ relax into smooth waves …</pre>
 <!-- 26 -->
 <section class="live">
   <iframe data-src="http://localhost:8377/web/" title="The dish playground"></iframe>
-  <p class="dim">Live, on this laptop's GPU. If this is blank, run <code>node web/serve.ts</code> in the repo and open the deck at <code>http://localhost:8377/deck/</code>. Click the dark margin to get the arrow keys back.</p>
-  <aside>The same dish, grown fresh in about a second each time a setting changes. Press "Surprise me" a few times, then drag Thickness and Spacing to their ends. Every picture is the same rules with different numbers. To move on, click the margin outside the frame first.</aside>
+  <p class="dim">Live, on this laptop's GPU. If this is blank, run <code>node web/serve.ts</code> in the repo and open the deck at <code>http://localhost:8377/deck/</code>. The left and right arrow keys still move between slides.</p>
+  <aside>The same dish, grown fresh in about a second each time a setting changes. Press "Surprise me" a few times, then drag Thickness and Spacing to their ends. Every picture is the same rules with different numbers.</aside>
 </section>
 
 <!-- 27 -->
@@ -488,6 +488,13 @@ relax into smooth waves …</pre>
     else if (e.key === 'End') show(slides.length - 1);
     else if (e.key === 'f' || e.key === 'F') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
     else if (e.key === 'n' || e.key === 'N') notes.classList.toggle('on');
+  });
+  // The live playground sits in a frame, which keeps the keyboard once clicked. It passes the arrow keys back here.
+  addEventListener('message', (e) => {
+    if (!e.data || e.data.deck !== 'move') return;
+    if (document.activeElement && document.activeElement.tagName === 'IFRAME') document.activeElement.blur();
+    window.focus();
+    show(at + (e.data.by > 0 ? 1 : -1));
   });
   addEventListener('click', (e) => { if (e.target.closest('#notes')) return; show(at + (e.clientX < innerWidth * 0.3 ? -1 : 1)); });
   show(at);

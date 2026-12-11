@@ -37,6 +37,16 @@ const panel = document.getElementById('panel');
 const canvas = document.getElementById('c');
 const say = (text, bad = false) => { status.textContent = text; status.classList.toggle('bad', bad); };
 
+// Inside the slide deck's frame, the left and right arrow keys belong to the deck: pass them up instead of nudging a slider.
+if (window.parent !== window) {
+  addEventListener('keydown', (e) => {
+    const by = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    e.stopPropagation();
+    window.parent.postMessage({ deck: 'move', by }, '*');
+  }, true);
+}
 const { useSampler } = await import('../src/index.ts');
 const { createGpu } = await import('../src/gpu.ts');
 const { growDish, TUNE } = await import('../examples/colonies-grown.ts');
