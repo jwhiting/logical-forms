@@ -23,3 +23,4 @@
 | 19 | none (new line; borrows 11, 12, 15) | Explorations sheet: twelve varied studies of the mechanics |
 | 20 | 19 | Layered study: flower, keystone, necklace, sunburst |
 | 21 | 20 | A set of five compositions from one kit of layer styles |
+| 22 | 21 (borrows 19) | Pinwheel added to the kit; five new compositions, each with its own palette |

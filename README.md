@@ -11,7 +11,7 @@ and each ring can follow its own rules.
 
 ![Nested rings, iteration 18](iterations/018/nested.png)
 
-![Layered compositions, iteration 21](iterations/021/sheet.png)
+![Layered compositions, iteration 22](iterations/022/sheet.png)
 
 ## Resuming the Claude session
 
@@ -71,7 +71,7 @@ environment:
 | `examples/nested.ts` | **The piece**: the current iteration of the artwork |
 | `examples/gallery.ts` | A reference sheet of the basic shapes |
 | `examples/explorations.ts` | A second sheet: twelve varied studies of what the mechanics can do |
-| `examples/study-set.ts` | Five compositions from one kit of layer styles (iteration 21) |
+| `examples/study-set.ts` | Five compositions from one kit of layer styles (iterations 21 and 22) |
 | `examples/study-layers.ts` | A compositional study layering four of those styles, told apart by colour |
 | `iterations/` | The record of every iteration (see below) |
 | `JOURNAL.md` | The story of the work in order, one entry per iteration |
@@ -93,8 +93,8 @@ them can be referred to by number at any time.
 - **Nested rings** (iterations 1 to 18, `examples/nested.ts`), described
   below.
 - **Layered compositions** (iterations 19 onward): a kit of styles (flower,
-  keystone, necklace, sunburst, line) stacked in any order on a seed, a
-  colour per style. `node examples/study-set.ts` renders the current set of
+  keystone, necklace, sunburst, pinwheel, line) stacked in any order on a
+  seed, each composition with its own palette. `node examples/study-set.ts` renders the current set of
   five; `PICK=c` renders one.
 
 ## The nested-rings piece as it stands (iteration 18)

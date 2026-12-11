@@ -90,10 +90,15 @@ outward, or they cross.
 in any order. Five compositions, several deliberately lopsided. Whatever is
 innermost sets the outline everything else inherits.
 
+**22. Pinwheel and palettes.** The pinwheel joined the kit as a sixth
+style, and each of five new compositions got its own palette (Bauhaus,
+woodblock, neon, mid-century, desert). The pinwheel acts as a calm field
+that carries a shape outward unchanged.
+
 ## Where things stand
 
 Two lines of work. The nested-rings piece is at iteration 18. The layered
-compositions are at iteration 21. Nothing is in progress.
+compositions are at iteration 22. Nothing is in progress.
 
 Known rough edges:
 
