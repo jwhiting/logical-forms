@@ -116,7 +116,7 @@ and stop where they meet, leaving a gap; each has its own ground colour.
   borders.
 
 Still to do: re-render dishes a, c, d of the first version; render dish a
-in all three modes at full size (2200 pixels); then record them as
+in all three modes (1100 pixels is the agreed working size; it is now the default); then record them as
 iteration 23 (straight borders), 24 (borders by arrival) and 25 (grown
 together), one image per rule.
 

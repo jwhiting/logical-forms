@@ -18,7 +18,7 @@ settings.cell = 1.1; // colonies are large; trace their contours a little coarse
 
 export const R = 720; // dish radius, world units
 const GAP = 14; // bare dish left between colonies, and between a colony and the wall
-const SIZE = Number(process.env.SIZE ?? 2200); // image width in pixels
+const SIZE = Number(process.env.SIZE ?? 1100); // image width in pixels
 
 /** A small repeatable random source, so a dish renders the same every time. */
 export function random(seed: number) {
