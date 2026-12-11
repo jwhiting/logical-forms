@@ -98,7 +98,27 @@ that carries a shape outward unchanged.
 ## Where things stand
 
 Two lines of work. The nested-rings piece is at iteration 18. The layered
-compositions are at iteration 22. Nothing is in progress.
+compositions are at iteration 22.
+
+**In progress (2026-12-10): colonies on a dish.** Not yet recorded as
+iterations. Several compositions start at different points on a round dish
+and stop where they meet, leaving a gap; each has its own ground colour.
+
+- `examples/colonies.ts`: first version. Each colony grows alone and is cut
+  along a border fixed in advance, so borders come out straight. Five
+  dishes (`PICK=a..e`). Dishes b and e are rendered in `out/`; a, c and d
+  were stopped before finishing and need re-running (a slow distance
+  search in them has since been fixed in the code).
+- `examples/colonies-grown.ts`: colonies grown together one ring per tick,
+  with `MODE=straight`, `MODE=arrival` or `MODE=together`. Only
+  `MODE=together PICK=a` has been run, as a low-resolution test
+  (`out/colonies-a-together.png`, 166 seconds); it works and gives organic
+  borders.
+
+Still to do: re-render dishes a, c, d of the first version; render dish a
+in all three modes at full size (2200 pixels); then record them as
+iteration 23 (straight borders), 24 (borders by arrival) and 25 (grown
+together), one image per rule.
 
 Known rough edges:
 
