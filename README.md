@@ -13,6 +13,8 @@ and each ring can follow its own rules.
 
 ![Layered compositions, iteration 22](iterations/022/sheet.png)
 
+![Colonies, iteration 25](iterations/025/a-together.png)
+
 ## Resuming the Claude session
 
 This project is being developed in one long Claude Code session.
@@ -72,6 +74,9 @@ environment:
 | `examples/gallery.ts` | A reference sheet of the basic shapes |
 | `examples/explorations.ts` | A second sheet: twelve varied studies of what the mechanics can do |
 | `examples/study-set.ts` | Five compositions from one kit of layer styles (iterations 21 and 22) |
+| `examples/kit.ts` | The layer styles shared by the compositions and the colonies |
+| `examples/colonies.ts` | Colonies on a dish, first rule (iteration 23) |
+| `examples/colonies-grown.ts` | Colonies grown together, three rules (iterations 24 and 25) |
 | `examples/study-layers.ts` | A compositional study layering four of those styles, told apart by colour |
 | `iterations/` | The record of every iteration (see below) |
 | `JOURNAL.md` | The story of the work in order, one entry per iteration |
@@ -88,7 +93,7 @@ them can be referred to by number at any time.
 - The git tag `iter-N` holds the full code at that iteration, so
   `git show iter-12:examples/nested.ts` shows the piece as it was at 12.
 
-## Two lines of work
+## Three lines of work
 
 - **Nested rings** (iterations 1 to 18, `examples/nested.ts`), described
   below.
@@ -96,6 +101,11 @@ them can be referred to by number at any time.
   keystone, necklace, sunburst, pinwheel, line) stacked in any order on a
   seed, each composition with its own palette. `node examples/study-set.ts` renders the current set of
   five; `PICK=c` renders one.
+
+- **Colonies** (iterations 23 onward): several such compositions grown
+  together on a round dish, each with its own ground colour, stopping where
+  they meet. `MODE=together PICK=a node examples/colonies-grown.ts`
+  (`MODE` is `straight`, `arrival` or `together`; `PICK` is a dish, a to e).
 
 ## The nested-rings piece as it stands (iteration 18)
 

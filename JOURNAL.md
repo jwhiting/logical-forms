@@ -95,30 +95,28 @@ style, and each of five new compositions got its own palette (Bauhaus,
 woodblock, neon, mid-century, desert). The pinwheel acts as a calm field
 that carries a shape outward unchanged.
 
+## 2026-12-11
+
+**23. Colonies on a dish.** Several compositions start at scattered points
+on a round dish, each with its own ground colour, and stop where they meet
+with a gap between. Five dishes. Borders were fixed in advance by distance
+and came out straight, which was not wanted.
+
+**24. Borders by arrival.** All colonies advance together, one layer per
+tick, and ground goes to whichever colony's rings get there first. Borders
+became organic, though stepped. Rings still cut off.
+
+**25. Grown together.** Each ring is derived from the colony's shape as
+hemmed in, so growth stalls where blocked and flows round obstacles. Close
+to 24 where colonies meet head-on; different where growth goes round
+things.
+
 ## Where things stand
 
-Two lines of work. The nested-rings piece is at iteration 18. The layered
-compositions are at iteration 22.
+Three lines of work. The nested-rings piece is at iteration 18, the
+layered compositions at 22, the colonies at 25. Nothing is in progress.
 
-**In progress (2026-12-10): colonies on a dish.** Not yet recorded as
-iterations. Several compositions start at different points on a round dish
-and stop where they meet, leaving a gap; each has its own ground colour.
-
-- `examples/colonies.ts`: first version. Each colony grows alone and is cut
-  along a border fixed in advance, so borders come out straight. Five
-  dishes (`PICK=a..e`). Dishes b and e are rendered in `out/`; a, c and d
-  were stopped before finishing and need re-running (a slow distance
-  search in them has since been fixed in the code).
-- `examples/colonies-grown.ts`: colonies grown together one ring per tick,
-  with `MODE=straight`, `MODE=arrival` or `MODE=together`. Only
-  `MODE=together PICK=a` has been run, as a low-resolution test
-  (`out/colonies-a-together.png`, 166 seconds); it works and gives organic
-  borders.
-
-Still to do: re-render dishes a, c, d of the first version; render dish a
-in all three modes (1100 pixels is the agreed working size; it is now the default); then record them as
-iteration 23 (straight borders), 24 (borders by arrival) and 25 (grown
-together), one image per rule.
+Colony renders use 1100 pixels as the working size.
 
 Known rough edges:
 
@@ -126,4 +124,8 @@ Known rough edges:
   thickness tapers quickly.
 - A round cap can be slightly fatter than the band beside it where thickness
   is changing.
-- Rendering with healing is slow (about 100 seconds).
+- Rendering with healing is slow (about 100 seconds), and a dish of colonies
+  takes two to five minutes. Each ring re-sweeps the whole colony when only
+  a band at its edge changes; fixing that is the obvious speed-up.
+- Colony borders are stepped, because ground is claimed a whole ring at a
+  time.

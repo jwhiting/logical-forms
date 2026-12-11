@@ -24,3 +24,6 @@
 | 20 | 19 | Layered study: flower, keystone, necklace, sunburst |
 | 21 | 20 | A set of five compositions from one kit of layer styles |
 | 22 | 21 (borrows 19) | Pinwheel added to the kit; five new compositions, each with its own palette |
+| 23 | 22 | Colonies on a dish, cut along borders fixed in advance |
+| 24 | 23 | Colonies: borders decided by which colony's rings arrive first |
+| 25 | 24 | Colonies grown together, each ring derived from the hemmed-in shape |
