@@ -79,6 +79,7 @@ environment:
 | `examples/colonies-grown.ts` | Colonies grown together, three rules (iterations 24 and 25) |
 | `examples/study-layers.ts` | A compositional study layering four of those styles, told apart by colour |
 | `iterations/` | The record of every iteration (see below) |
+| `deck/index.html` | A slide deck about the project. Open it in a browser; arrow keys move, F is full screen, N shows speaker notes |
 | `JOURNAL.md` | The story of the work in order, one entry per iteration |
 | `CLAUDE.md` | Working procedure for Claude |
 

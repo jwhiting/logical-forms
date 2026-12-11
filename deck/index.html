@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Logical Forms</title>
+<style>
+  :root {
+    --bg: #111216; --ink: #f1ece1; --dim: #a39c8e; --accent: #e09f3e; --red: #d1495b; --blue: #5aa9e6;
+    --panel: #1b1d24; --line: #2e313b;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); overflow: hidden;
+    font-family: -apple-system, "Helvetica Neue", "Segoe UI", sans-serif; }
+  section { position: absolute; inset: 0; display: none; padding: 5vh 6vw 7vh; flex-direction: column; justify-content: center; }
+  section.active { display: flex; }
+  h1 { font-size: 7vh; line-height: 1.05; margin: 0 0 2vh; font-weight: 700; letter-spacing: -0.02em; }
+  h2 { font-size: 4.6vh; line-height: 1.1; margin: 0 0 2.5vh; font-weight: 650; letter-spacing: -0.01em; }
+  p, li { font-size: 2.9vh; line-height: 1.4; }
+  p { margin: 0 0 1.6vh; max-width: 46em; }
+  ul { margin: 0; padding-left: 1.1em; }
+  li { margin-bottom: 1.1vh; }
+  .kicker { font-size: 2vh; text-transform: uppercase; letter-spacing: 0.14em; color: var(--accent); margin-bottom: 1.6vh; }
+  .dim { color: var(--dim); }
+  .quote { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 3.3vh; line-height: 1.4;
+    border-left: 0.5vh solid var(--accent); padding: 0.4vh 0 0.4vh 2.2vh; margin: 0 0 2.4vh; max-width: 40em; }
+  .quote.small { font-size: 2.6vh; }
+  .who { font-style: normal; font-family: inherit; font-size: 1.9vh; color: var(--dim); display: block; margin-top: 0.8vh; }
+  .row { display: flex; gap: 4vw; align-items: center; min-height: 0; flex: 1; }
+  .row > .text { flex: 1 1 0; min-width: 0; }
+  .row > .pic { flex: 1.15 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .pic img, .pic video { max-width: 100%; max-height: 74vh; border-radius: 0.8vh; }
+  .pair { display: flex; gap: 2vw; justify-content: center; align-items: flex-start; flex: 1; min-height: 0; }
+  .pair figure { margin: 0; flex: 1 1 0; min-width: 0; text-align: center; }
+  .pair img { max-width: 100%; max-height: 62vh; border-radius: 0.8vh; }
+  figcaption { font-size: 2.1vh; color: var(--dim); margin-top: 1.2vh; line-height: 1.35; }
+  figcaption b { color: var(--ink); font-weight: 600; }
+  .wide img { max-width: 100%; max-height: 66vh; border-radius: 0.8vh; display: block; margin: 0 auto; }
+  .full { padding: 0; align-items: center; justify-content: center; background: #000; }
+  .full video { height: 100vh; max-width: 100vw; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 3vw; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 1.2vh; padding: 2.6vh 2.4vw; }
+  .card h3 { font-size: 3vh; margin: 0 0 1.4vh; color: var(--accent); }
+  .card li { font-size: 2.5vh; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 1vh; padding: 2vh 1.6vw; margin: 0;
+    font: 2.1vh/1.5 ui-monospace, Menlo, monospace; color: #d9d3c5; white-space: pre-wrap; }
+  pre .k { color: var(--accent); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.6vw; margin-bottom: 3vh; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 1.2vh; padding: 2vh 1.2vw; }
+  .stat b { display: block; font-size: 5.4vh; font-weight: 700; color: var(--accent); line-height: 1; margin-bottom: 0.8vh; }
+  .stat span { font-size: 2vh; color: var(--dim); line-height: 1.3; display: block; }
+  #tree { width: 100%; height: 70vh; }
+  #bar { position: fixed; left: 0; bottom: 0; height: 0.5vh; background: var(--accent); transition: width 0.2s; z-index: 5; }
+  #count { position: fixed; right: 1.4vw; bottom: 1.4vh; font-size: 1.7vh; color: var(--dim); z-index: 5; }
+  #notes { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(10, 10, 14, 0.94); border-top: 1px solid var(--line);
+    padding: 2vh 6vw 3vh; font-size: 2.2vh; line-height: 1.45; color: #d9d3c5; display: none; z-index: 6; }
+  #notes.on { display: block; }
+  aside { display: none; }
+  #help { position: fixed; left: 1.4vw; bottom: 1.4vh; font-size: 1.6vh; color: #5d5a55; z-index: 5; }
+</style>
+</head>
+<body>
+
+<!-- 1 -->
+<section class="full">
+  <video src="../iterations/026/dish-b.mp4" loop muted playsinline></video>
+  <aside>Cold open. Let it play for ten seconds without saying anything. Then: "I didn't write a line of the code behind this, and I couldn't tell you in detail how it's rendered."</aside>
+</section>
+
+<!-- 2 -->
+<section>
+  <div class="kicker">Show and tell</div>
+  <h1>Logical Forms</h1>
+  <p style="font-size:3.6vh">Procedural art, directed entirely in natural language.</p>
+  <p class="dim">I worked in the domain of shapes and patterns: what they are, how they stack, how they interact. Claude Code wrote every line of code.</p>
+  <aside>The claim for the whole talk: I never left the domain of ideas. Everything that follows is evidence for that.</aside>
+</section>
+
+<!-- 3 -->
+<section>
+  <div class="kicker">Where it started</div>
+  <h2>A vision I'd had for a long time</h2>
+  <div class="quote">"the concept is based around logical shapes that are represented logically… the rendering is a decoupled decision from the logical modeling of the forms."</div>
+  <ul>
+    <li>A circle becomes a donut. The donut gets gaps, with square or rounded ends.</li>
+    <li>Its thickness can vary as you travel round it.</li>
+    <li>Any shape's outline can be pushed outward and become a <em>new</em> shape.</li>
+    <li>Repeat that, changing the rules each time, and a canvas fills with nested forms.</li>
+  </ul>
+  <aside>This is the first message, nearly verbatim. Note what is not in it: no language, no library, no rendering approach. I said I didn't care how it was rendered.</aside>
+</section>
+
+<!-- 4 -->
+<section>
+  <div class="kicker">The vocabulary</div>
+  <div class="row">
+    <div class="text">
+      <h2>Shapes are descriptions, not drawings</h2>
+      <p>A shape is a rule: "a band this thick along that path, with gaps here." Pixels only appear at the very end, on export.</p>
+      <p class="dim">This first sheet came back from the opening message: disc, donut, interrupted donut, varying thickness, an outline expanded into a new shape.</p>
+    </div>
+    <div class="pic"><img src="assets/gallery.png" alt="The first gallery of basic forms"></div>
+  </div>
+  <aside>For a technical audience: each shape is a function from a point to a signed distance. Combining shapes is combining functions. Nothing is a polygon until export.</aside>
+</section>
+
+<!-- 5 -->
+<section>
+  <div class="kicker">The core move</div>
+  <div class="row">
+    <div class="text">
+      <h2>An outline, pushed outward, becomes the next shape</h2>
+      <p>Each ring follows the expanded contour of the ring inside it, and each ring can follow its own rules.</p>
+      <p>Whatever one ring does to its outline, every later ring inherits.</p>
+      <p class="dim">Iteration 3: the first piece with rhythmic interruptions.</p>
+    </div>
+    <div class="pic"><img src="../iterations/003/nested.png" alt="Iteration 3"></div>
+  </div>
+  <aside>This one mechanic generates everything in the talk. The rest is variations on what a ring does and how rings meet.</aside>
+</section>
+
+<!-- 6 -->
+<section>
+  <div class="kicker">How I worked</div>
+  <h2>Every instruction looked like this</h2>
+  <div class="quote small">"a long uninterrupted segment, then a shorter uninterrupted segment, then even shorter… until it gets down to very short segments, and then comes back out progressively to longer segments"</div>
+  <div class="quote small">"it deviates 90 degrees to the right from its line, draws a semi circle going 180 degrees leftwards over time, returns to its line and turns 90 degrees right again"</div>
+  <div class="quote small">"expanding colonies on a petri dish, in which we start N of these in different starting points and they expand, and stop growing where they touch, but 'touching' maintains a gap"</div>
+  <aside>These are my actual words, mostly dictated. Geometry described the way you'd describe it to a person at a whiteboard. No parameters, no APIs.</aside>
+</section>
+
+<!-- 7 -->
+<section>
+  <div class="kicker">Division of labour</div>
+  <h2>Who did what</h2>
+  <div class="cols">
+    <div class="card">
+      <h3>Me</h3>
+      <ul>
+        <li>The concepts: what a form is and how forms relate</li>
+        <li>What to try next</li>
+        <li>What I like about a result, and what's off</li>
+        <li>Questions: "why does it look like that?"</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Claude Code</h3>
+      <ul>
+        <li>All the code: framework, renderers, every piece</li>
+        <li>Turning a sentence into geometry</li>
+        <li>First-pass artistic choices: palettes, compositions, parameters</li>
+        <li>Explaining what I'm seeing and why</li>
+        <li>Keeping the record</li>
+      </ul>
+    </div>
+  </div>
+  <aside>I never asked "is this hard to implement?" That question simply stopped being part of how I decided what to try.</aside>
+</section>
+
+<!-- 8 -->
+<section>
+  <div class="kicker">The breadcrumb trail</div>
+  <div class="row">
+    <div class="text">
+      <h2>Numbered iterations, each with its reasoning and its ancestry</h2>
+      <div class="quote small">"at any point, i want to be able to refer to a prior iteration, and have you reliably know what i'm talking about… iteration twenty one has some kind of genealogy where it knows that it's twenty combined with some aspect of ten"</div>
+      <ul>
+        <li>What changed, why, and what was observed</li>
+        <li>Parents, and older iterations an idea was borrowed from</li>
+        <li>The image, and a git tag holding the exact code</li>
+      </ul>
+    </div>
+    <div class="pic" style="align-items:stretch">
+<pre><span class="k">iteration:</span> 18
+<span class="k">title:</span> Crease healing back on
+<span class="k">parents:</span> [17]
+<span class="k">borrows:</span> [9, 11]
+
+<span class="k">## What changed</span>
+Crease healing is on again. The rule is
+the one from iteration 9 with the fix
+from iteration 11 …
+
+<span class="k">## Why</span>
+Iteration 17 still showed kinks running
+outward from the dots and bumps.
+
+<span class="k">## Observed</span>
+The rings outside each dot and bump
+relax into smooth waves …</pre>
+    </div>
+  </div>
+  <aside>I asked for this at iteration 2 and said I didn't care how it was done. Claude set up notes files, an index, and a git tag per iteration, and wrote the procedure into the repo so any future session follows it.</aside>
+</section>
+
+<!-- 9 -->
+<section>
+  <div class="kicker">Genealogy</div>
+  <h2>26 iterations, three lines of work</h2>
+  <svg id="tree" viewBox="0 0 1300 560" preserveAspectRatio="xMidYMid meet"></svg>
+  <aside>Solid lines are parents; dashed lines are borrowed ideas. The second line starts fresh at 19 but borrows from 11, 12 and 15. The colonies line grows out of the kit at 22. The animation borrows the idea of a time input from an earlier test on the nested rings.</aside>
+</section>
+
+<!-- 10 -->
+<section>
+  <div class="kicker">Checkpoint · iteration 6</div>
+  <div class="row">
+    <div class="text">
+      <h2>Asking "why?" and getting a study</h2>
+      <div class="quote small">"there appears to be a kind of sharp point versus a constantly smooth line, i don't know how to describe this, i don't have the language — smooth vs pointy."</div>
+      <p>Answer: pushing an outline outward rounds off bumps but tightens dips, until they kink. A kink never recovers.</p>
+      <p class="dim">I asked to see it exaggerated. Then: can we detect creases and heal them? Three tries to get that right (7, 8, 9).</p>
+    </div>
+    <div class="pic"><img src="../iterations/006/nested.png" alt="Iteration 6"></div>
+  </div>
+  <aside>I didn't have the word "crease". I described what I saw, got an explanation, then asked for an image built to make the explanation visible. Understanding first, then control.</aside>
+</section>
+
+<!-- 11 -->
+<section>
+  <div class="kicker">Checkpoint · iterations 11 and 14</div>
+  <div class="pair">
+    <figure><img src="../iterations/011/nested.png" alt="Iteration 11"><figcaption><b>11.</b> "can we accentuate the thickness more extremely when the interruptions are frequent?"</figcaption></figure>
+    <figure><img src="../iterations/014/nested.png" alt="Iteration 14"><figcaption><b>14.</b> "let's go for geometric regularity now… the two sections are 180 degrees opposing each other… rotated thirty degrees"</figcaption></figure>
+  </div>
+  <aside>Push an idea to an extreme to see what it is, then pull back and impose order. Each of these was one sentence.</aside>
+</section>
+
+<!-- 12 -->
+<section>
+  <div class="kicker">Checkpoint · iterations 16 and 17</div>
+  <div class="pair">
+    <figure><img src="../iterations/016/nested.png" alt="Iteration 16"><figcaption><b>16.</b> A double-size dot at the apex of each dense region. Striking, but:</figcaption></figure>
+    <figure><img src="../iterations/017/nested.png" alt="Iteration 17"><figcaption><b>17.</b> "it is losing its integrity. maybe… the ring after it is just a normal contour line with no variation whatsoever."</figcaption></figure>
+  </div>
+  <aside>This is the aesthetic loop. I look, I say what I like and what's wrong in plain terms, and I propose a structural fix. I also spotted from the contour shapes alone that the dot's size function was discontinuous, and I was right.</aside>
+</section>
+
+<!-- 13 -->
+<section>
+  <div class="kicker">End of the first line · iteration 18</div>
+  <div class="row">
+    <div class="text">
+      <h2>Nested rings</h2>
+      <ul>
+        <li>Rings alternate: a dotted ring, then a plain line</li>
+        <li>Each dotted ring turned 30° from the last: two spiral arms</li>
+        <li>Six bumps on the tenth ring</li>
+        <li>Creases healed automatically</li>
+      </ul>
+      <p class="dim" style="margin-top:2vh">Eighteen steps from a triangle with gaps.</p>
+    </div>
+    <div class="pic"><img src="../iterations/018/nested.png" alt="Iteration 18"></div>
+  </div>
+  <aside>Every feature on this list is one instruction I gave. You can read the image as a stack of sentences.</aside>
+</section>
+
+<!-- 14 -->
+<section>
+  <div class="kicker">Checkpoint · iteration 19</div>
+  <div class="row">
+    <div class="text">
+      <h2>Stepping sideways</h2>
+      <div class="quote small">"do some explorations of how the mechanics of the logical forms can produce different results… more creative or varied options."</div>
+      <p>Twelve studies from the same mechanics. I picked four: flower, sunburst, keystone, necklace.</p>
+      <p class="dim">Here I leaned on Claude for invention, then chose.</p>
+    </div>
+    <div class="pic"><img src="../iterations/019/explorations.png" alt="Iteration 19"></div>
+  </div>
+  <aside>A different mode of working: ask for breadth, then select. The four I picked became a kit.</aside>
+</section>
+
+<!-- 15 -->
+<section>
+  <div class="kicker">Checkpoint · iterations 21 and 22</div>
+  <h2>A kit of styles: reorder, re-parameterise, recolour</h2>
+  <div class="wide"><img src="../iterations/022/sheet.png" alt="Iteration 22"></div>
+  <p class="dim" style="margin-top:2vh; max-width:none">"lopsided forms are fine when the contours are asymmetrical" · "vary the colors as well using popular/attractive/artistic color schemes"</p>
+  <aside>Permutation as a method. Same six styles, different order and settings, five results per iteration. The palettes were Claude's choices: Bauhaus, woodblock, neon, mid-century, desert.</aside>
+</section>
+
+<!-- 16 -->
+<section>
+  <div class="kicker">Checkpoint · iteration 23</div>
+  <h2>Expanding the concept: colonies on a dish</h2>
+  <div class="wide"><img src="../iterations/023/sheet.png" alt="Iteration 23"></div>
+  <aside>One sentence about petri dishes produced this. Each colony has its own ground colour that ends where the colony ends. But look at the borders.</aside>
+</section>
+
+<!-- 17 -->
+<section>
+  <div class="kicker">Checkpoint · iterations 23, 24, 25</div>
+  <h2>Pushing back on a shortcut</h2>
+  <div class="quote small">"i was not expecting the boundaries to be linear. why is that? shouldn't they be organic? linear implies constant rate expansion, but they are not circles, they are irregular forms."</div>
+  <div class="wide"><img src="../iterations/025/three-rules.png" alt="Three border rules" style="max-height:48vh"></div>
+  <p class="dim" style="margin-top:1.6vh; max-width:none">Left: borders fixed in advance. Middle: ground goes to whoever arrives first. Right: colonies grown together, blocking each other.</p>
+  <aside>I reasoned from the picture to the algorithm: straight borders imply circular growth, and these aren't circles. Claude confirmed it had taken a shortcut and laid out the real options. I asked for one image per rule.</aside>
+</section>
+
+<!-- 18 -->
+<section>
+  <div class="kicker">For the engineers</div>
+  <h2>What's actually in the repo</h2>
+  <div class="stats">
+    <div class="stat"><b>0</b><span>dependencies. TypeScript run directly by Node.</span></div>
+    <div class="stat"><b>~2,600</b><span>lines: half framework, half pieces. None written by me.</span></div>
+    <div class="stat"><b>26</b><span>tagged iterations, each with notes, image and ancestry.</span></div>
+    <div class="stat"><b>155s → 13s</b><span>per dish, after I asked for "the low-hanging fruit".</span></div>
+  </div>
+  <ul>
+    <li>Shapes are signed-distance functions; outlines are traced from them and offset</li>
+    <li>It wrote its own PNG encoder and contour tracer rather than pull in libraries</li>
+    <li>The speed-up was verified pixel-identical against recorded outputs before it was kept</li>
+  </ul>
+  <aside>I asked why it was slow and got a plain-language account of the algorithm and where the time went. I chose the fix from a list of three. I still didn't read the code.</aside>
+</section>
+
+<!-- 19 -->
+<section>
+  <div class="kicker">Judgment</div>
+  <h2>Where taste came from, and where it failed</h2>
+  <div class="cols">
+    <div class="card">
+      <h3>What I brought</h3>
+      <ul>
+        <li>Deciding at each step what I liked and wanted more of</li>
+        <li>Noticing when something looked wrong, without knowing why</li>
+        <li>Insisting on understanding what I was seeing</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Where Claude was wrong</h3>
+      <ul>
+        <li>Drew a decorative seed shape that nothing derived from. "why are you showing me a false starter shape instead of the real one?"</li>
+        <li>Told me thickness wrapped correctly. It didn't; the bug surfaced two iterations later.</li>
+        <li>Took the straight-borders shortcut without flagging it.</li>
+      </ul>
+    </div>
+  </div>
+  <aside>All three were caught by looking carefully and asking a direct question. In each case it owned the mistake and fixed it. The lesson: stay curious about what you're shown.</aside>
+</section>
+
+<!-- 20 -->
+<section>
+  <div class="kicker">What this changes</div>
+  <h2>The cost of trying an idea fell to a sentence</h2>
+  <ul>
+    <li>I worked without thinking about what was technically hard</li>
+    <li>The limit became how quickly I could decide what I liked</li>
+    <li>The record means no idea is lost: any step can be revisited or recombined</li>
+    <li>Skill shifted from making to describing, noticing and choosing</li>
+  </ul>
+  <aside>Open question for discussion: what in our own work looks like this? Where are we limited by implementation cost when we could be limited by judgment?</aside>
+</section>
+
+<!-- 21 -->
+<section class="full">
+  <video src="../iterations/026/dish-b.mp4" loop muted playsinline></video>
+  <aside>Back to the animation, now that they know how it came to be. Every frame is a whole dish grown from scratch. Starting points circle, patterns travel round their rings, thicknesses breathe. Iteration 26.</aside>
+</section>
+
+<div id="bar"></div>
+<div id="count"></div>
+<div id="help">← → move · F full screen · N notes</div>
+<div id="notes"></div>
+
+<script>
+  // ---- genealogy diagram ----
+  (function () {
+    const svg = document.getElementById('tree');
+    const NS = 'http://www.w3.org/2000/svg';
+    const el = (name, attrs, text) => {
+      const e = document.createElementNS(NS, name);
+      for (const k in attrs) e.setAttribute(k, attrs[k]);
+      if (text !== undefined) e.textContent = text;
+      svg.appendChild(e);
+      return e;
+    };
+    const rows = [
+      { y: 110, name: 'Nested rings', color: '#e09f3e', from: 1, to: 18, x0: 60, step: 68 },
+      { y: 300, name: 'Layered compositions', color: '#5aa9e6', from: 19, to: 22, x0: 620, step: 110 },
+      { y: 470, name: 'Colonies', color: '#d1495b', from: 23, to: 26, x0: 860, step: 110 },
+    ];
+    const pos = {};
+    for (const r of rows) for (let n = r.from; n <= r.to; n++) pos[n] = { x: r.x0 + (n - r.from) * r.step, y: r.y, color: r.color };
+    const labels = {
+      1: 'first rings', 3: 'rhythm', 6: 'crease study', 9: 'healing', 11: 'extreme', 12: 'bump', 14: 'regular',
+      16: 'big dot', 18: 'healed', 19: 'explorations', 20: 'layered', 21: 'kit of five', 22: 'palettes',
+      23: 'dishes', 24: 'arrival', 25: 'together', 26: 'animated',
+    };
+    // parents (solid)
+    for (const r of rows) for (let n = r.from + 1; n <= r.to; n++)
+      el('line', { x1: pos[n - 1].x, y1: r.y, x2: pos[n].x, y2: r.y, stroke: r.color, 'stroke-width': 3 });
+    const curve = (a, b, dashed, color) => {
+      const p = pos[a], q = pos[b];
+      const my = (p.y + q.y) / 2;
+      el('path', { d: `M${p.x},${p.y} C${p.x},${my} ${q.x},${my} ${q.x},${q.y}`, fill: 'none', stroke: color,
+        'stroke-width': dashed ? 2 : 3, 'stroke-dasharray': dashed ? '6 6' : '', opacity: dashed ? 0.75 : 1 });
+    };
+    curve(22, 23, false, '#d1495b');
+    for (const [a, b] of [[11, 19], [12, 19], [15, 19], [18, 26]]) curve(a, b, true, '#a39c8e');
+    for (const r of rows) {
+      el('text', { x: 20, y: r.y - 46, fill: r.color, 'font-size': 26, 'font-weight': 700 }, r.name);
+      for (let n = r.from; n <= r.to; n++) {
+        const p = pos[n];
+        el('circle', { cx: p.x, cy: p.y, r: 21, fill: '#111216', stroke: r.color, 'stroke-width': 3 });
+        el('text', { x: p.x, y: p.y + 7, fill: '#f1ece1', 'font-size': 19, 'text-anchor': 'middle', 'font-weight': 600 }, n);
+        if (labels[n]) el('text', { x: p.x, y: p.y + 50, fill: '#a39c8e', 'font-size': 17, 'text-anchor': 'middle' }, labels[n]);
+      }
+    }
+    el('line', { x1: 60, y1: 535, x2: 110, y2: 535, stroke: '#f1ece1', 'stroke-width': 3 });
+    el('text', { x: 120, y: 540, fill: '#a39c8e', 'font-size': 15 }, 'develops');
+    el('line', { x1: 220, y1: 535, x2: 270, y2: 535, stroke: '#a39c8e', 'stroke-width': 2, 'stroke-dasharray': '6 6' });
+    el('text', { x: 280, y: 540, fill: '#a39c8e', 'font-size': 15 }, 'borrows an idea from');
+  })();
+
+  // ---- navigation ----
+  const slides = [...document.querySelectorAll('section')];
+  const bar = document.getElementById('bar');
+  const count = document.getElementById('count');
+  const notes = document.getElementById('notes');
+  let at = Math.min(slides.length - 1, Math.max(0, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+  function show(n) {
+    at = Math.min(slides.length - 1, Math.max(0, n));
+    slides.forEach((s, i) => {
+      s.classList.toggle('active', i === at);
+      const v = s.querySelector('video');
+      if (v) { if (i === at) { v.currentTime = 0; v.play().catch(() => {}); } else v.pause(); }
+    });
+    bar.style.width = ((at + 1) / slides.length) * 100 + '%';
+    count.textContent = at + 1 + ' / ' + slides.length;
+    const a = slides[at].querySelector('aside');
+    notes.textContent = a ? a.textContent : '';
+    history.replaceState(null, '', '#' + (at + 1));
+  }
+  addEventListener('keydown', (e) => {
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); show(at + 1); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); show(at - 1); }
+    else if (e.key === 'Home') show(0);
+    else if (e.key === 'End') show(slides.length - 1);
+    else if (e.key === 'f' || e.key === 'F') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+    else if (e.key === 'n' || e.key === 'N') notes.classList.toggle('on');
+  });
+  addEventListener('click', (e) => { if (e.target.closest('#notes')) return; show(at + (e.clientX < innerWidth * 0.3 ? -1 : 1)); });
+  show(at);
+</script>
+</body>
+</html>
