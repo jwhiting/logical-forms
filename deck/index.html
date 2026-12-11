@@ -52,6 +52,7 @@
   .live p { font-size: 1.7vh; margin: 1vh 0 0; max-width: none; }
   .live code { font: 1.6vh ui-monospace, Menlo, monospace; color: var(--ink); }
   .full video { height: 100vh; max-width: 100vw; }
+  .full img { max-height: 100vh; max-width: 100vw; object-fit: contain; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 3vw; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 1.2vh; padding: 2.6vh 2.4vw; }
   .card h3 { font-size: 3vh; margin: 0 0 1.4vh; color: var(--accent); }
@@ -395,6 +396,12 @@ relax into smooth waves …</pre>
   <iframe data-src="http://localhost:8377/web/" title="The dish playground"></iframe>
   <p class="dim">Live, on this laptop's GPU. If this is blank, run <code>node web/serve.ts</code> in the repo and open the deck at <code>http://localhost:8377/deck/</code>. Click the dark margin to get the arrow keys back.</p>
   <aside>The same dish, grown fresh in about a second each time a setting changes. Press "Surprise me" a few times, then drag Thickness and Spacing to their ends. Every picture is the same rules with different numbers. To move on, click the margin outside the frame first.</aside>
+</section>
+
+<!-- 27 -->
+<section class="full">
+  <img src="../iterations/027/sheet-1-3000.png" alt="A black sheet of 160 packed circles, each a dish of colonies">
+  <aside>Iteration 27. One sheet, 160 circles packed at random, each a dish grown with its own "Surprise me" settings. The whole sheet grows in about 12 seconds. Same rules as everything before, with different numbers in each circle.</aside>
 </section>
 
 <div id="bar"></div>
