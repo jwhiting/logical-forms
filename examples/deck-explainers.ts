@@ -45,7 +45,7 @@ save('outline-0', one(hollowTri));
 save('outline-1', [...one(hollowTri), ...one(around(hollowTri), red)]);
 // A gapped ring, twice: once where the gaps shape the outline, once where they are only drawn
 // and the outline follows the ring as if it were whole. The pieces use the second.
-const gapped = (affectsContour: boolean) => stroke(ring, { width: 30, dashes: { count: 3, gap: 50, affectsContour }, cap: 'round' });
+const gapped = (affectsContour: boolean) => stroke(roundedTri, { width: 18, dashes: { count: 3, gap: 44, phase: 22, affectsContour }, cap: 'round' });
 save('outline-gap', [...one(gapped(true)), ...one(around(gapped(true)), red)]);
 save('outline-whole', [...one(gapped(false)), ...one(around(gapped(false)), red)]);
 
@@ -53,23 +53,24 @@ save('outline-whole', [...one(gapped(false)), ...one(around(gapped(false)), red)
 const palette = ['#1d1f27', '#d1495b', '#e09f3e', '#2a6f97', '#6a4c93', '#3a7d44'];
 function nest(count: number): Layer[] {
   const layers: Layer[] = [];
-  // Gaps are kept narrower than twice the expansion, so each ring's outline closes round the whole ring.
+  // As in the pieces, gaps are only drawn: each outline follows its ring as if it were whole.
+  // What does carry outward is thickness: every third ring swells and thins, and later rings follow.
   const deg = (path: { length: number }, units: number) => (360 * units) / path.length;
-  let form: Form = stroke(roundedTri, { width: 14, dashes: { count: 3, gap: deg(roundedTri, 13), phase: 60 } });
+  let form: Form = stroke(roundedTri, { width: 14, dashes: { count: 3, gap: deg(roundedTri, 13), phase: 60, affectsContour: false } });
   layers.push({ form, color: palette[0] });
   for (let k = 1; k < count; k++) {
     const path = largest(outline(form, { expand: 9, cell: 0.6 }));
     const rules = [
-      { width: 7, dashes: { count: 5 + k, gap: deg(path, 12), phase: k * 23 } },
-      { width: 5 },
-      { width: 9, dashes: { pattern: rhythm({ cycles: 2, steps: 4, ratio: 0.6, gap: deg(path, 10), phase: k * 31 }) } },
+      { width: 7, dashes: { count: 5 + k, gap: deg(path, 12), phase: k * 23, affectsContour: false } },
+      { width: wave({ base: 8, amp: 4, cycles: 5 }), variance: 'outward' as const },
+      { width: 9, dashes: { pattern: rhythm({ cycles: 2, steps: 5, ratio: 6, gap: deg(path, 10), phase: k * 31 }), affectsContour: false } },
     ];
     form = stroke(path, rules[(k - 1) % rules.length]);
     layers.push({ form, color: palette[k % palette.length] });
   }
   return layers;
 }
-for (const n of [1, 2, 4, 14]) save(`nest-${n}`, nest(n), 275, 560);
+for (const n of [1, 2, 4, 14]) save(`nest-${n}`, nest(n), 300, 560);
 
 // 6. What "a shape is a description" means: every point can be asked how far
 // it is from the shape. Bands of equal distance, outside (warm) and inside.

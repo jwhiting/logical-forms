@@ -133,7 +133,7 @@
   <div class="steps">
     <figure><img src="assets/outline-0.png" alt=""><figcaption>A shape.</figcaption></figure>
     <figure><img src="assets/outline-1.png" alt=""><figcaption>Its outline pushed out by 14, in red. A new path that hugs the old shape.</figcaption></figure>
-    <figure><img src="assets/outline-gap.png" alt=""><figcaption>With gaps, the outline could follow each piece.</figcaption></figure>
+    <figure><img src="assets/outline-gap.png" alt=""><figcaption>Add gaps, and the outline could follow each piece.</figcaption></figure>
     <figure><img src="assets/outline-whole.png" alt=""><figcaption>Or ignore the gaps. The pieces do this: gaps are decoration, and only thickness shapes what comes next.</figcaption></figure>
   </div>
   <aside>This is the rule that makes it generative. The red line is not drawn by hand; it is derived from the black shape. Change the black shape and the red line follows. Both gap variations were tried: iteration 1 let gaps shape the outline, iteration 2 mixed the two, and from iteration 3 on every gap is drawn only.</aside>
@@ -146,8 +146,8 @@
   <div class="steps">
     <figure><img src="assets/nest-1.png" alt=""><figcaption>One ring, with gaps.</figcaption></figure>
     <figure><img src="assets/nest-2.png" alt=""><figcaption>Its outline becomes ring two.</figcaption></figure>
-    <figure><img src="assets/nest-4.png" alt=""><figcaption>Four rings.</figcaption></figure>
-    <figure><img src="assets/nest-14.png" alt=""><figcaption>Fourteen. The small dents left by gaps travel outward.</figcaption></figure>
+    <figure><img src="assets/nest-4.png" alt=""><figcaption>Four rings. The third swells and thins.</figcaption></figure>
+    <figure><img src="assets/nest-14.png" alt=""><figcaption>Fourteen. Swellings in thickness travel outward; gaps do not.</figcaption></figure>
   </div>
   <aside>Every ring follows the outline of the ring inside it, and gets its own gaps and thickness. That is the entire system. From here on, each slide is one new instruction added to it.</aside>
 </section>
