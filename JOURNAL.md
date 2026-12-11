@@ -111,10 +111,17 @@ hemmed in, so growth stalls where blocked and flows round obstacles. Close
 to 24 where colonies meet head-on; different where growth goes round
 things.
 
+**Speed-up.** Not an iteration. Tracing and drawing now skip areas far from
+any edge; a dish went from 155 seconds to 41, or 13 at half size.
+
+**26. Colonies animated.** A 15-second loop of dish b grown together:
+starting points circle, patterns travel round their rings, thicknesses
+breathe. Every frame is a whole dish grown from scratch.
+
 ## Where things stand
 
 Three lines of work. The nested-rings piece is at iteration 18, the
-layered compositions at 22, the colonies at 25. Nothing is in progress.
+layered compositions at 22, the colonies at 26. Nothing is in progress.
 
 Colony renders use 1100 pixels as the working size.
 
