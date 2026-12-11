@@ -20,3 +20,6 @@
 | 16 | 15 | A double-size dot at the apex of each dense region |
 | 17 | 16 | Plain rings between dotted rings; smooth swell into the dot |
 | 18 | 17 | Crease healing back on |
+| 19 | none (new line; borrows 11, 12, 15) | Explorations sheet: twelve varied studies of the mechanics |
+| 20 | 19 | Layered study: flower, keystone, necklace, sunburst |
+| 21 | 20 | A set of five compositions from one kit of layer styles |

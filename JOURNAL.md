@@ -70,9 +70,30 @@ holds together again; the dots form two spiral arms.
 
 **18. Healing back on.** The remaining kinks relax into smooth waves.
 
+## 2026-11-27
+
+**Animation.** Not an iteration. The piece gained a time input and a script
+that renders frames into a movie. A 3-second test animates the turn per
+dotted ring.
+
+## 2026-12-10
+
+**19. Explorations sheet.** A new line of work, apart from the nested
+rings: twelve small studies of what the mechanics can do. Four were picked
+out: flower, sunburst, keystone, necklace.
+
+**20. Layered study.** Those four layered into one five-fold figure, a
+colour per style. Lesson: thick parts must sit where the path curves
+outward, or they cross.
+
+**21. A set of five.** The layered study became a kit of styles that stack
+in any order. Five compositions, several deliberately lopsided. Whatever is
+innermost sets the outline everything else inherits.
+
 ## Where things stand
 
-The piece is at iteration 18. Nothing is in progress.
+Two lines of work. The nested-rings piece is at iteration 18. The layered
+compositions are at iteration 21. Nothing is in progress.
 
 Known rough edges:
 

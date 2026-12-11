@@ -8,6 +8,7 @@
     "gallery": "node examples/gallery.ts",
     "nested": "node examples/nested.ts",
     "explorations": "node examples/explorations.ts",
-    "study-layers": "node examples/study-layers.ts"
+    "study-layers": "node examples/study-layers.ts",
+    "study-set": "node examples/study-set.ts"
   }
 }

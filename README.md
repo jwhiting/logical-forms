@@ -9,7 +9,9 @@ The central idea: any shape's outline can be pushed outward and become the
 path of a new shape. Doing that repeatedly fills a canvas with nested rings,
 and each ring can follow its own rules.
 
-![Latest iteration](iterations/018/nested.png)
+![Nested rings, iteration 18](iterations/018/nested.png)
+
+![Layered compositions, iteration 21](iterations/021/sheet.png)
 
 ## Resuming the Claude session
 
@@ -69,8 +71,8 @@ environment:
 | `examples/nested.ts` | **The piece**: the current iteration of the artwork |
 | `examples/gallery.ts` | A reference sheet of the basic shapes |
 | `examples/explorations.ts` | A second sheet: twelve varied studies of what the mechanics can do |
+| `examples/study-set.ts` | Five compositions from one kit of layer styles (iteration 21) |
 | `examples/study-layers.ts` | A compositional study layering four of those styles, told apart by colour |
-| `studies/` | Saved renders of the explorations and studies |
 | `iterations/` | The record of every iteration (see below) |
 | `JOURNAL.md` | The story of the work in order, one entry per iteration |
 | `CLAUDE.md` | Working procedure for Claude |
@@ -86,7 +88,16 @@ them can be referred to by number at any time.
 - The git tag `iter-N` holds the full code at that iteration, so
   `git show iter-12:examples/nested.ts` shows the piece as it was at 12.
 
-## The piece as it stands (iteration 18)
+## Two lines of work
+
+- **Nested rings** (iterations 1 to 18, `examples/nested.ts`), described
+  below.
+- **Layered compositions** (iterations 19 onward): a kit of styles (flower,
+  keystone, necklace, sunburst, line) stacked in any order on a seed, a
+  colour per style. `node examples/study-set.ts` renders the current set of
+  five; `PICK=c` renders one.
+
+## The nested-rings piece as it stands (iteration 18)
 
 - It starts from a circle. Each ring follows the expanded outline of the
   ring before it.
