@@ -39,6 +39,12 @@
   .steps figure { margin: 0; flex: 1 1 0; min-width: 0; max-width: 30vw; text-align: center; }
   .steps img { width: 100%; max-height: 52vh; object-fit: contain; border-radius: 0.8vh; }
   .steps figcaption { font-size: 2.7vh; color: var(--ink); margin-top: 1.6vh; line-height: 1.3; }
+  .versus { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 1.2vh; overflow: hidden; }
+  .versus th, .versus td { text-align: left; padding: 1.9vh 1.6vw; font-size: 2.8vh; line-height: 1.3; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .versus tr:last-child td { border-bottom: 0; }
+  .versus th { font-size: 3vh; color: var(--accent); }
+  .versus .them { color: var(--dim); width: 30%; }
+  .versus .what { color: var(--dim); font-size: 2vh; text-transform: uppercase; letter-spacing: 0.1em; width: 20%; padding-top: 2.4vh; }
   .wide img { max-width: 100%; max-height: 66vh; border-radius: 0.8vh; display: block; margin: 0 auto; }
   .full { padding: 0; align-items: center; justify-content: center; background: #000; }
   .full video { height: 100vh; max-width: 100vw; }
@@ -346,26 +352,13 @@ relax into smooth waves …</pre>
 <section>
   <div class="kicker">What kind of work this was</div>
   <h2>I wasn't building software. I was exploring a process.</h2>
-  <div class="cols">
-    <div class="card">
-      <h3 style="color:var(--dim)">Vibe coding</h3>
-      <ul>
-        <li>The goal is an application</li>
-        <li>You think in features, screens and bugs</li>
-        <li>You judge it by whether it works</li>
-        <li>The software is the product</li>
-      </ul>
-    </div>
-    <div class="card">
-      <h3>This</h3>
-      <ul>
-        <li>The goal is a picture, and an understanding of what produces it</li>
-        <li>I thought in rings, gaps, rhythm, growth and collision</li>
-        <li>I judged it by looking</li>
-        <li>The software was a by-product I never looked at</li>
-      </ul>
-    </div>
-  </div>
+  <table class="versus">
+    <tr><th></th><th class="them">Vibe coding</th><th>This</th></tr>
+    <tr><td class="what">The goal</td><td class="them">An application</td><td>A picture, and an understanding of what produces it</td></tr>
+    <tr><td class="what">What you think in</td><td class="them">Features, screens and bugs</td><td>Rings, gaps, rhythm, growth and collision</td></tr>
+    <tr><td class="what">How you judge it</td><td class="them">Does it work?</td><td>By looking</td></tr>
+    <tr><td class="what">The software</td><td class="them">Is the product</td><td>A by-product I never looked at</td></tr>
+  </table>
   <p style="margin-top:3vh; max-width:none">Complex processes, applied directly to visual concepts. At no point was I thinking about software.</p>
   <aside>Colonies that grow together and block each other is a simulation. I specified it the way I would describe it to a person, argued about whether its borders should be straight, and never thought of it as a program. The medium was the idea itself.</aside>
 </section>
