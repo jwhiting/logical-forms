@@ -43,6 +43,9 @@
   .versus th, .versus td { text-align: left; padding: 1.9vh 1.6vw; font-size: 2.8vh; line-height: 1.3; border-bottom: 1px solid var(--line); vertical-align: top; }
   .versus tr:last-child td { border-bottom: 0; }
   .versus th { font-size: 3vh; color: var(--accent); }
+  .three { display: flex; gap: 4vw; margin-top: 3vh; }
+  .three > div { flex: 1 1 0; }
+  .three h3 { font-size: 3.4vh; margin: 0 0 1.6vh; color: var(--accent); font-weight: 650; }
   .versus .them { color: var(--dim); width: 30%; }
   .versus .what { color: var(--dim); font-size: 2vh; text-transform: uppercase; letter-spacing: 0.1em; width: 20%; padding-top: 2.4vh; }
   .wide img { max-width: 100%; max-height: 66vh; border-radius: 0.8vh; display: block; margin: 0 auto; }
@@ -413,15 +416,29 @@ relax into smooth waves …</pre>
 <section>
   <div class="kicker">The friction</div>
   <h2>What pulled me out of the flow</h2>
-  <table class="versus">
-    <tr><td class="what">Waiting</td><td>A dish took 155 seconds and a movie eleven minutes or more. Long enough to lose the thread.</td></tr>
-    <tr><td class="what">Chasing speed</td><td>Several rounds of asking for it: 155 seconds, then 41, then 1.5 on the GPU. Some attempts made it slower.</td></tr>
-    <tr><td class="what">My laptop</td><td>A render in progress when I needed to close the lid. Timings changed when I unplugged.</td></tr>
-    <tr><td class="what">Bookkeeping</td><td>I had to ask "are we git committed?" and ask for numbered iterations. Claude did not keep track unprompted.</td></tr>
-    <tr><td class="what">Glitches</td><td>Creases, a seam where thickness wrapped round, jitter, movie colours washed out in the browser.</td></tr>
-    <tr><td class="what">Quiet shortcuts</td><td>Straight borders nobody asked for. Explainer pictures showing behaviour the art does not have.</td></tr>
-  </table>
-  <aside>The honest part. None of these were about the idea; all of them were about the machinery under it, which I otherwise got to ignore. Each one meant stopping to manage a tool instead of looking at a picture. The colour problem took two wrong fixes and a side-by-side test page before it was solved. The last row matters most to a technical audience: twice Claude chose something simpler than what I meant and I only caught it by looking closely.</aside>
+  <div class="three">
+    <div>
+      <h3>Slow rendering</h3>
+      <ul>
+        <li>Minutes of waiting per picture</li>
+        <li>Repeatedly pushing for speed</li>
+        <li>Long renders tied to my laptop</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Bookkeeping</h3>
+      <ul>
+        <li>Prompting and reminding Claude to keep track of things, which it does not do naturally</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Visual glitches</h3>
+      <ul>
+        <li>Mistaken assumptions by Claude about how to render, or how things were rendering</li>
+      </ul>
+    </div>
+  </div>
+  <aside>Slow rendering: a dish took 155 seconds at first and a movie eleven minutes or more; it took several rounds to get to 1.5 seconds on the GPU, and I once had to stop a render to close my laptop. Bookkeeping: I had to ask "are we git committed?" and ask for numbered iterations. Glitches and assumptions: creases, jitter, movie colours washed out in the browser, straight borders nobody asked for.</aside>
 </section>
 
 <!-- 28 -->
