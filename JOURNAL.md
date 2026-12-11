@@ -139,6 +139,11 @@ grid tiles a contour passes through, so tracing looks only at those: about
 1.5 seconds a dish at 1100 pixels. Fewer, larger GPU passes were tried and
 measured slower, so they were dropped.
 
+**27. A sheet of packed dishes.** A 6000 by 4000 pixel black sheet of 160
+circles packed at random, each a dish in dish b's colours grown with its
+own randomly chosen settings, outlined in grey. Dishes can now have any
+radius. GPU only: the whole sheet grows in about 12 seconds.
+
 ## Where things stand
 
 Three lines of work. The nested-rings piece is at iteration 18, the

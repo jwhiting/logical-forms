@@ -24,7 +24,7 @@ import type { Bounds, Curve, FieldNode, Form, Layer, PolyCurve } from '../src/in
 import { circle, fill, intersect, contours, outline, translate, renderPNG } from '../src/index.ts';
 import type { Spec } from './kit.ts';
 import { make, reachOf, largest, settings, origin } from './kit.ts';
-import { R, random, SCHEMES, DISHES, nextSpec } from './colonies.ts';
+import { R as DISH_RADIUS, random, SCHEMES, DISHES, nextSpec } from './colonies.ts';
 
 type Mode = 'straight' | 'arrival' | 'together';
 const TURN = 2 * Math.PI;
@@ -35,6 +35,7 @@ export const TUNE = {
   seed: null as number | null,
   /** Replaces the dish's own number of colonies. */
   colonies: null as number | null,
+  radius: DISH_RADIUS, // the dish's radius, world units
   gap: 6, // bare dish kept between two colonies' grounds
   inset: 5, // rings stop this far inside their colony's ground where it is hemmed in
   step: 12, // how far each new ring's path lies beyond the ring before
@@ -122,7 +123,7 @@ export function growDish(o: DishOpts): { layers: Layer[]; view: Bounds; backgrou
   const { pick: PICK, mode: MODE, size: SIZE, t: T } = o;
   settings.cell = o.cell ?? (1.2 * 1100) / SIZE;
   const tune: Tune = { ...TUNE, ...o.tune, styles: { ...TUNE.styles, ...o.tune?.styles } };
-  const { gap: GAP, inset: INSET, step: STEP, ticks: MAX_TICKS } = tune;
+  const { gap: GAP, inset: INSET, step: STEP, ticks: MAX_TICKS, radius: R } = tune;
   const d = { ...DISHES[PICK], seed: tune.seed ?? DISHES[PICK].seed, colonies: tune.colonies ?? DISHES[PICK].colonies };
   // The next style for a colony: one of those allowed, at the chosen size.
   const permitted = (Object.keys(tune.styles) as Spec['kind'][]).filter((k) => tune.styles[k]);
@@ -139,7 +140,7 @@ export function growDish(o: DishOpts): { layers: Layer[]; view: Bounds; backgrou
   const apart = (1.15 * R) / Math.sqrt(d.colonies);
   const starts: { x: number; y: number; head: number }[] = [];
   for (let tries = 0; starts.length < d.colonies && tries < 20000; tries++) {
-    const r = (R - 130) * Math.sqrt(rng.next());
+    const r = Math.max(R - 130, 0.45 * R) * Math.sqrt(rng.next()); // small dishes keep some room to place starts
     const a = rng.between(0, 2 * Math.PI);
     const x = r * Math.cos(a);
     const y = r * Math.sin(a);

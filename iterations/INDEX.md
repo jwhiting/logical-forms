@@ -28,3 +28,4 @@
 | 24 | 23 | Colonies: borders decided by which colony's rings arrive first |
 | 25 | 24 | Colonies grown together, each ring derived from the hemmed-in shape |
 | 26 | 25 (borrows 18) | Colonies animated: a 15-second loop of dish b grown together |
+| 27 | 25 (borrows 26) | A sheet of packed dishes, each grown with settings chosen at random |

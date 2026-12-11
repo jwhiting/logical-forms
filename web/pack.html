@@ -1,0 +1,111 @@
+<!doctype html><meta charset="utf-8"><title>Logical forms: packed dishes</title>
+<style>
+  body { margin: 0; background: #000; color: #a39c8e; font: 13px -apple-system, "Helvetica Neue", sans-serif; }
+  #sheet { display: block; width: 100vw; height: auto; }
+  #work { position: absolute; left: -99999px; }
+  #status { position: fixed; left: 10px; bottom: 8px; background: #000a; padding: 3px 8px; border-radius: 4px; }
+</style>
+<script type="importmap">{"imports":{"node:fs":"./node-stub.js","node:zlib":"./node-stub.js"}}</script>
+<script>globalThis.process = { env: {}, argv: [] };</script>
+<canvas id="sheet"></canvas><canvas id="work"></canvas><div id="status">loading…</div>
+<script type="module">
+// A large sheet of circles packed at random, each one a dish of colonies (dish b's
+// colours) grown with its own randomly chosen settings. Black ground, grey outlines.
+//   ?seed=1          which packing and which settings
+//   &w=5000&h=3333   the sheet, world units      &scale=1.2  pixels per world unit
+//   &max=760&min=90  largest and smallest dish radius
+//   &post=name       post the finished sheet to out/gpu/name.png (and name.json)
+const q = new URLSearchParams(location.search);
+const num = (k, d) => (q.has(k) ? Number(q.get(k)) : d);
+const SEED = num('seed', 1), W = num('w', 5000), H = num('h', 3333), SCALE = num('scale', 1.2);
+const MAX = num('max', 760), MIN = num('min', 90), EDGE = num('edge', 70), BETWEEN = num('between', 22);
+const status = document.getElementById('status');
+const { useSampler } = await import('../src/index.ts');
+const { createGpu } = await import('../src/gpu.ts');
+const { growDish } = await import('../examples/colonies-grown.ts');
+const { random } = await import('../examples/colonies.ts');
+const work = document.getElementById('work');
+const gpu = createGpu(work);
+useSampler(gpu.samplePacked);
+
+// ---- pack: big circles first, then a mix, then fill what room is left ----
+const rng = random(SEED * 1009 + 7);
+const circles = [];
+const room = (x, y) => {
+  let a = Math.min(x, y, W - x, H - y) - EDGE;
+  for (const c of circles) a = Math.min(a, Math.hypot(x - c.x, y - c.y) - c.r - BETWEEN);
+  return a;
+};
+const attempt = (tries, want) => {
+  for (let k = 0; k < tries; k++) {
+    const x = rng.between(0, W), y = rng.between(0, H);
+    const r = Math.min(room(x, y), want());
+    if (r >= MIN) circles.push({ x, y, r });
+  }
+};
+attempt(400, () => rng.between(0.7, 1) * MAX);
+attempt(3000, () => MIN + (MAX - MIN) * rng.next() ** 2.5);
+attempt(40000, () => 0.4 * MAX);
+
+// ---- each circle: a dish with settings of its own ----
+const sheet = document.getElementById('sheet');
+sheet.width = Math.round(W * SCALE);
+sheet.height = Math.round(H * SCALE);
+const ctx = sheet.getContext('2d');
+ctx.fillStyle = '#000';
+ctx.fillRect(0, 0, sheet.width, sheet.height);
+const started = performance.now();
+let failed = 0;
+for (let i = 0; i < circles.length; i++) {
+  const c = circles[i];
+  const share = (c.r / 720) ** 2; // of a standard dish's area
+  let dish = null;
+  for (let go = 0; go < 4 && !dish; go++) {
+    const tune = {
+      radius: c.r,
+      seed: rng.int(1, 100000),
+      colonies: Math.max(1, Math.round(rng.between(2, 12) * share)),
+      thickness: rng.between(0.4, c.r < 250 ? 1.4 : 2.4),
+      step: Math.round(rng.between(4, 34)),
+      heal: rng.between(0, 2.5),
+      gap: Math.round(rng.between(0, 40)),
+      seedSize: Math.min(rng.between(0.5, 3), c.r / 110),
+      shortLived: rng.between(0, 0.7),
+    };
+    try {
+      dish = growDish({ pick: 'b', mode: 'together', size: 1100, cell: num('cell', 1.2), t: null, tune });
+    } catch (e) {
+      console.warn('dish', i, 'failed, trying other settings:', e.message);
+      gpu.reset();
+      failed++;
+    }
+  }
+  const px = c.x * SCALE, py = c.y * SCALE, pr = c.r * SCALE;
+  if (dish) {
+    const half = c.r + 2;
+    // Without the dish's own rim and agar: the sheet supplies black ground and a grey outline.
+    gpu.render(dish.layers.slice(2), { view: { x0: -half, y0: -half, x1: half, y1: half }, width: Math.round(2 * half * SCALE), background: '#000000' });
+    gpu.reset();
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, 2 * Math.PI);
+    ctx.clip();
+    ctx.drawImage(work, px - work.width / 2, py - work.height / 2);
+    ctx.restore();
+  }
+  ctx.beginPath();
+  ctx.arc(px, py, pr, 0, 2 * Math.PI);
+  ctx.strokeStyle = q.get('line') ?? '#7d7d86';
+  ctx.lineWidth = num('lineWidth', 3) * SCALE;
+  ctx.stroke();
+  status.textContent = `dish ${i + 1} of ${circles.length}`;
+  await new Promise((r) => setTimeout(r, 0));
+}
+const result = { seed: SEED, circles: circles.length, failed, width: sheet.width, height: sheet.height, seconds: Math.round((performance.now() - started) / 100) / 10 };
+status.textContent = JSON.stringify(result);
+if (q.has('post')) {
+  const blob = await new Promise((done) => sheet.toBlob(done, 'image/png'));
+  await fetch(`/out/gpu/${q.get('post')}.png`, { method: 'POST', body: blob });
+  await fetch(`/out/gpu/${q.get('post')}.json`, { method: 'POST', body: JSON.stringify(result) });
+}
+</script>
