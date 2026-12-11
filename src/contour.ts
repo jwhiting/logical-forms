@@ -37,8 +37,21 @@ export type GridSampler = (
   need: number,
   /** The level being traced. The samples returned are of field minus level, in any fixed positive scale. */
   level: number,
-) => Float32Array | Int16Array;
+) => Sampled;
+
+export interface Sampled {
+  /** nx * ny samples, row by row. Samples on the grid's border must already be positive. */
+  v: Float32Array | Int16Array;
+  /**
+   * Optionally, which parts of the grid the level passes through, so the rest
+   * need not be looked at: one flag per tile of `across` by `up` cells, at
+   * flags[(tj * perRow + ti) * stride], non-zero where something crosses.
+   */
+  tiles?: { flags: Uint8Array; perRow: number; stride: number; across: number; up: number };
+}
 let sampler: GridSampler | null = null;
+/** Vertex numbers by edge id, -1 where unused. Shared between traces so that it is not allocated afresh for each. */
+let numberOf = new Int32Array(0);
 export function useSampler(s: GridSampler | null): void {
   sampler = s;
 }
@@ -69,7 +82,7 @@ export function contours(form: Form, opts: ContourOpts = {}): PolyCurve[] {
   const reach = form.steep ? Infinity : TILE * cell * Math.SQRT1_2 * SKIP_MARGIN;
   const sampled = sampler && form.node ? sampler(form, { x0, y0, cell, nx, ny }, Math.abs(level) + 2 * cell, level) : null;
   // Samples from a sampler are used as they come: already less the level, and only their signs and ratios matter.
-  const v = sampled ?? new Float64Array(nx * ny);
+  const v = sampled?.v ?? new Float64Array(nx * ny);
   for (let tj = 0; !sampled && tj < ny; tj += TILE) {
     for (let ti = 0; ti < nx; ti += TILE) {
       const i1 = Math.min(nx, ti + TILE);
@@ -85,14 +98,16 @@ export function contours(form: Form, opts: ContourOpts = {}): PolyCurve[] {
       }
     }
   }
-  const beyond = sampled ? 32767 : 1; // any positive value: the border counts as outside
-  for (let i = 0; i < nx; i++) v[i] = v[(ny - 1) * nx + i] = beyond;
-  for (let j = 0; j < ny; j++) v[j * nx] = v[j * nx + nx - 1] = beyond;
+  // The border counts as outside. (A sampler has seen to that already.)
+  if (!sampled) {
+    for (let i = 0; i < nx; i++) v[i] = v[(ny - 1) * nx + i] = 1;
+    for (let j = 0; j < ny; j++) v[j * nx] = v[j * nx + nx - 1] = 1;
+  }
 
   // Marching squares. Vertices live on grid edges: id = 2k for the edge going
   // +x from sample k, 2k + 1 for the edge going +y. Each vertex gets a number
   // in the order it is first met, and has at most two neighbours.
-  const numberOf = new Int32Array(2 * nx * ny).fill(-1);
+  if (numberOf.length < 2 * nx * ny) numberOf = new Int32Array(2 * nx * ny).fill(-1);
   const ids: number[] = [];
   const first: number[] = [];
   const second: number[] = [];
@@ -114,11 +129,13 @@ export function contours(form: Form, opts: ContourOpts = {}): PolyCurve[] {
     if (first[mc] < 0) first[mc] = ma;
     else second[mc] = ma;
   };
-  for (let j = 0; j < ny - 1; j++) {
-    let k = j * nx;
+  /** March the cells of columns i0 to i1 and rows j0 to j1 (ends excluded). */
+  const march = (i0: number, i1: number, j0: number, j1: number) => {
+  for (let j = j0; j < j1; j++) {
+    let k = j * nx + i0;
     let a = v[k] < 0;
     let d = v[k + nx] < 0;
-    for (let i = 0; i < nx - 1; i++, k++) {
+    for (let i = i0; i < i1; i++, k++) {
       const bb = v[k + 1] < 0;
       const c = v[k + nx + 1] < 0;
       if (a === bb && d === c && a === d) continue; // nothing crosses this cell; a and d already hold the next cell's left side
@@ -150,6 +167,17 @@ export function contours(form: Form, opts: ContourOpts = {}): PolyCurve[] {
       }
       a = bb;
       d = c;
+    }
+  }
+  };
+  const tiles = sampled?.tiles;
+  if (!tiles) march(0, nx - 1, 0, ny - 1);
+  else {
+    for (let tj = 0; tj * tiles.up < ny - 1; tj++) {
+      for (let ti = 0; ti * tiles.across < nx - 1; ti++) {
+        if (tiles.flags[(tj * tiles.perRow + ti) * tiles.stride] === 0) continue;
+        march(ti * tiles.across, Math.min(nx - 1, (ti + 1) * tiles.across), tj * tiles.up, Math.min(ny - 1, (tj + 1) * tiles.up));
+      }
     }
   }
 
@@ -207,6 +235,8 @@ export function contours(form: Form, opts: ContourOpts = {}): PolyCurve[] {
       // Degenerate sliver; nothing to keep.
     }
   }
+
+  for (let m = 0; m < ids.length; m++) numberOf[ids[m]] = -1; // leave the shared table clean for the next trace
 
   // A loop nested inside an odd number of others bounds a hole.
   for (const loop of loops) {

@@ -44,7 +44,7 @@ try {
     if (post) await fetch(`/out/gpu/${post}.json`, { method: 'POST', body: JSON.stringify(result) });
   } else {
     const result = { ...base, t: q.has('t') ? Number(q.get('t')) : null };
-    Object.assign(result, one(result.t), { stats: { ...gpu.stats } });
+    Object.assign(result, one(result.t), { stats: { ...gpu.stats }, T: globalThis.__T });
     out.textContent = JSON.stringify(result);
     if (post) {
       await fetch(`/out/gpu/${post}.png`, { method: 'POST', body: await png() });

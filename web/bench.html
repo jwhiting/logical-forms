@@ -16,6 +16,16 @@ const time = (name, form, n, need, reps = 200) => {
 };
 const circ = { bounds: { x0: -100, y0: -100, x1: 100, y1: 100 }, exact: true, f: () => 0, node: { op: 'circle', cx: 0, cy: 0, r: 100 } };
 const base = outline(fill(regularPolygon(5, 200)), { expand: 30, cell: 1 })[0];
+const timeP = (name, form, n, need, reps = 200) => {
+  const grid = { x0: -300, y0: -300, cell: 600 / n, nx: n, ny: n };
+  gpu.samplePacked(form, grid, need, 0);
+  const t0 = performance.now();
+  for (let k = 0; k < reps; k++) gpu.samplePacked(form, grid, need, 0);
+  r[name] = +((performance.now() - t0) / reps).toFixed(3);
+};
+for (const n of [32, 256, 464, 900]) timeP(`packed circle ${n}`, circ, n, 1);
+for (const n of [256, 464, 900]) timeP(`packed fill need 3, ${n}`, fill(base, 80), n, 3);
+for (const n of [256, 464, 900]) timeP(`packed fill need 60, ${n}`, fill(base, 80), n, 60);
 for (const n of [32, 256, 512, 900]) time(`circle ${n}`, circ, n, 1);
 for (const n of [256, 512, 900]) time(`fill need 3, ${n}`, fill(base, 80), n, 3);
 for (const n of [256, 512, 900]) time(`fill need 60, ${n}`, fill(base, 80), n, 60);

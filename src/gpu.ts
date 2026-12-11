@@ -16,6 +16,7 @@
 import type { Curve } from './curve.ts';
 import { Circle, PolyCurve } from './curve.ts';
 import type { Form } from './form.ts';
+import type { Sampled } from './contour.ts';
 
 export interface Grid {
   /** World position of sample (0, 0). */
@@ -191,17 +192,27 @@ void main() {
 // number of 1/4096ths of a cell above the level being traced. A quarter of the
 // bytes of reading floats, and a format every driver reads back quickly.
 const PACK_FS = `${HEAD}
-uniform sampler2D uField; uniform float uLevel; out vec4 o;
+uniform sampler2D uField; uniform float uLevel; uniform ivec2 uN; out vec4 o;
+// The sample at a grid point, less the level; the grid's border always counts as outside.
+float at(ivec2 p) {
+  if (p.x <= 0 || p.y <= 0 || p.x >= uN.x - 1 || p.y >= uN.y - 1) return 1e9;
+  return texelFetch(uField, p, 0).r - uLevel;
+}
 vec2 enc(float f) {
-  float q = clamp(floor((f - uLevel) / uCell * 4096.0 + 0.5), -32767.0, 32767.0);
-  if (f - uLevel < 0.0) q = min(q, -1.0);
+  float q = clamp(floor(f / uCell * 4096.0 + 0.5), -32767.0, 32767.0);
+  if (f < 0.0) q = min(q, -1.0);
   if (q < 0.0) q += 65536.0;
   float hi = floor(q / 256.0);
   return vec2(q - hi * 256.0, hi) / 255.0;
 }
 void main() {
   ivec2 c = ivec2(gl_FragCoord.xy);
-  o = vec4(enc(texelFetch(uField, ivec2(2 * c.x, c.y), 0).r), enc(texelFetch(uField, ivec2(2 * c.x + 1, c.y), 0).r));
+  if (c.y < uN.y) { o = vec4(enc(at(ivec2(2 * c.x, c.y))), enc(at(ivec2(2 * c.x + 1, c.y)))); return; }
+  // Above the samples: one flag per tile of 16 by 8 cells, set where the level passes through it.
+  ivec2 t = ivec2(c.x * 16, (c.y - uN.y) * 8);
+  bool first = at(t) < 0.0; bool crosses = false;
+  for (int j = 0; j <= 8; j++) for (int i = 0; i <= 16; i++) if ((at(t + ivec2(i, j)) < 0.0) != first) crosses = true;
+  o = vec4(crosses ? 1.0 : 0.0);
 }`;
 
 const PAINT_FS = `${HEAD}
@@ -220,7 +231,7 @@ export interface Gpu {
   /** The form's field at every point of a grid, accurate wherever its magnitude is within `need`. */
   sample(form: Form, grid: Grid, need: number): Float32Array;
   /** The same less `level`, as 16-bit numbers in units of 1/4096 of a cell, for contour tracing. The grid must have an even number of columns. */
-  samplePacked(form: Form, grid: Grid, need: number, level: number): Int16Array;
+  samplePacked(form: Form, grid: Grid, need: number, level: number): Sampled;
   /** Draw layers onto the canvas, as renderPNG does. */
   render(layers: { form: Form; color: string; opacity?: number }[], opts: { view: { x0: number; y0: number; x1: number; y1: number }; width: number; background?: string }): void;
   /** Free everything cached for the forms seen so far. Call between frames. */
@@ -645,20 +656,27 @@ export function createGpu(canvas: HTMLCanvasElement | OffscreenCanvas): Gpu {
       whole();
       const t = evaluate(form, need);
       g = grid;
-      box = [0, 0, grid.nx / 2, grid.ny];
+      const w = grid.nx / 2;
+      const flagRows = Math.ceil(grid.ny / 8);
+      if (grid.ny + flagRows > ATLAS) throw new Error('gpu: no room above the grid for its tile flags');
+      box = [0, 0, w, grid.ny + flagRows];
       pass(P.pack, packed);
+      gl.viewport(0, 0, ATLAS, ATLAS);
       bind(P.pack, 'uField', 0, t);
       gl.uniform1f(P.pack.u('uLevel'), level);
+      gl.uniform2i(P.pack.u('uN'), grid.nx, grid.ny);
       full();
-      const out = new Int16Array(grid.nx * grid.ny);
-      const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-      if (status !== gl.FRAMEBUFFER_COMPLETE) throw new Error(`gpu: framebuffer incomplete (${status})`);
+      const bytes = new Uint8Array(w * (grid.ny + flagRows) * 4);
       const t0 = performance.now();
-      gl.readPixels(0, 0, grid.nx / 2, grid.ny, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(out.buffer));
+      gl.readPixels(0, 0, w, grid.ny + flagRows, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
       stats.readMs += performance.now() - t0;
       stats.samples++;
       give(t);
-      return out;
+      whole();
+      return {
+        v: new Int16Array(bytes.buffer, 0, grid.nx * grid.ny),
+        tiles: { flags: bytes.subarray(w * grid.ny * 4), perRow: w, stride: 4, across: 16, up: 8 },
+      };
     },
     render(layers, opts) {
       const { view, width } = opts;
