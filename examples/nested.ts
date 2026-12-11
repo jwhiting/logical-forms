@@ -33,7 +33,7 @@ const T = process.env.T === undefined ? null : Number(process.env.T);
 const OUT = process.env.OUT;
 const SIZE = Number(process.env.SIZE ?? 1200);
 // Still: 30. Animated: sweeps 0 -> 60 -> 0, so the movie loops.
-const TURN = T === null ? 30 : 30 - 30 * Math.cos(2 * Math.PI * T); // each dotted ring's dense regions sit this many degrees further round than the last dotted ring
+const TURN = 30; // each dotted ring's dense regions sit this many degrees further round than the last dotted ring
 const SWELL = Number(process.env.SWELL ?? 18); // extra thickness at the centre of a dense region, on top of 9
 const APEX = Number(process.env.APEX ?? 2); // the dot at the centre of a dense region is this many times the thickness around it
 // The tenth ring (index 9) carries six bumps, 60 degrees apart.
@@ -59,7 +59,9 @@ function layerForm(curve: Curve, i: number): Form {
   // Every second ring is a plain line: constant thickness, no interruptions.
   // It gives the piece a calm contour between one dotted ring and the next.
   if (i % 2 === 1) return stroke(curve, { width: 9 });
-  const angle = (i / 2) * TURN; // where this ring's dense regions sit
+  // Where this ring's dense regions sit. Animated, every dotted ring turns half
+  // a turn over the movie; the two regions are opposite, so the end matches the start.
+  const angle = (i / 2) * TURN + 180 * (T ?? 0);
   // Every layer varies in thickness, outward only: the inner edge stays
   // parallel to the layer before and the swelling goes into the outer edge.
   // Every ring follows the same rule: two dense regions, opposite each
