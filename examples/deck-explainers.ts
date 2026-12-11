@@ -33,7 +33,7 @@ save('gap-round', one(stroke(ring, { width: 30, dashes: { count: 3, gap: 30 }, c
 
 // 3. Vary the thickness; give the gaps a rhythm
 save('thick-wave', one(stroke(ring, { width: wave({ base: 26, amp: 16, cycles: 6 }) })));
-const beat = rhythm({ cycles: 2, steps: 5, ratio: 0.62, gap: 5 });
+const beat = rhythm({ cycles: 2, steps: 7, ratio: 9, gap: 4 });
 save('rhythm', one(stroke(ring, { width: 22, dashes: { pattern: beat } })));
 const busy = frequency(beat);
 save('rhythm-thick', one(stroke(ring, { width: (u) => 12 + 30 * busy(u), dashes: { pattern: beat }, variance: 'outward' })));
