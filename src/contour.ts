@@ -16,6 +16,15 @@ export interface ContourOpts {
 }
 
 /**
+ * How far beyond a tile's own reach the field must be before the tile is
+ * skipped. 1 would be exact for a true distance field; thickness that varies
+ * along a stroke makes a field change a little faster than distance, so
+ * leave room: at 3 the colonies render pixel-identical to sampling every
+ * point (at 1.5 a few pixels differ). Set to Infinity to sample every point.
+ */
+const SKIP_MARGIN = Number(process.env.SKIP_MARGIN ?? 3);
+
+/**
  * Trace the loops where the form's field crosses `level`. Loops come back
  * largest first, each marked as a solid boundary or a hole.
  */
@@ -30,15 +39,32 @@ export function contours(form: Form, opts: ContourOpts = {}): PolyCurve[] {
   const nx = Math.ceil((b.x1 + grow + 2 * cell - x0) / cell) + 1;
   const ny = Math.ceil((b.y1 + grow + 2 * cell - y0) / cell) + 1;
 
+  // Sample the field on the grid. Only samples near the level being traced
+  // matter; the rest just need the right sign. So the grid is taken a tile at
+  // a time: one sample at the tile's centre, and if that says the level is
+  // further away than the tile reaches, the whole tile takes its sign and is
+  // skipped. A field never changes faster than distance does (with a margin
+  // for those that slightly do), so nothing can cross inside a skipped tile.
   const v = new Float64Array(nx * ny);
-  for (let j = 0; j < ny; j++) {
-    for (let i = 0; i < nx; i++) {
-      const border = i === 0 || j === 0 || i === nx - 1 || j === ny - 1;
-      let s = border ? 1 : form.f(x0 + i * cell, y0 + j * cell) - level;
-      if (s === 0) s = 1e-12;
-      v[j * nx + i] = s;
+  const TILE = 4;
+  const reach = TILE * cell * Math.SQRT1_2 * SKIP_MARGIN;
+  for (let tj = 0; tj < ny; tj += TILE) {
+    for (let ti = 0; ti < nx; ti += TILE) {
+      const i1 = Math.min(nx, ti + TILE);
+      const j1 = Math.min(ny, tj + TILE);
+      const centre = form.f(x0 + (ti + (TILE - 1) / 2) * cell, y0 + (tj + (TILE - 1) / 2) * cell) - level;
+      const skip = Math.abs(centre) > reach;
+      for (let j = tj; j < j1; j++) {
+        for (let i = ti; i < i1; i++) {
+          let s = skip ? centre : form.f(x0 + i * cell, y0 + j * cell) - level;
+          if (s === 0) s = 1e-12;
+          v[j * nx + i] = s;
+        }
+      }
     }
   }
+  for (let i = 0; i < nx; i++) v[i] = v[(ny - 1) * nx + i] = 1;
+  for (let j = 0; j < ny; j++) v[j * nx] = v[j * nx + nx - 1] = 1;
 
   // Marching squares. Vertices live on grid edges: id = 2k for the edge going
   // +x from sample k, 2k + 1 for the edge going +y.
